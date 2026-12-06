@@ -99,7 +99,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.5.0
+.\build-msi.ps1 -Version 1.6.0
 ```
 
 Ergebnis in `artifacts\`: `DiskTree-Setup-<Version>.exe`, `DiskTree-<Version>-x64.msi`, dazu für das Release

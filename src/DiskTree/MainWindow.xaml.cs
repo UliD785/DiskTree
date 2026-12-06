@@ -1,7 +1,8 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -26,6 +27,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FitToWorkArea();
+        PrepareCompactCommands();
+        SizeChanged += (_, _) => { FitDriveBox(); FitCommandBar(); };
         _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _progressTimer.Tick += (_, _) => ShowProgress();
         ApplyTheme(LoadThemeSetting());
@@ -197,6 +201,8 @@ public partial class MainWindow : Window
     private void Relocalize()
     {
         RefreshDrives();
+        // Beschriftungen haben jetzt eine andere Laenge
+        Dispatcher.InvokeAsync(FitCommandBar, DispatcherPriority.Loaded);
         if (_root is not null)
         {
             var selected = (Tree.SelectedItem as NodeViewModel)?.Node.FullPath;
@@ -266,6 +272,63 @@ public partial class MainWindow : Window
     }
 
     // ---------- Laufwerke ----------
+
+    /// <summary>
+    /// Startgroesse an den Arbeitsbereich des Bildschirms anpassen: hoechstens 92 % Breite und
+    /// 90 % Hoehe, damit das Fenster auch bei 1366x768 oder 125 %+ Skalierung ganz sichtbar ist.
+    /// </summary>
+    private void FitToWorkArea()
+    {
+        var area = SystemParameters.WorkArea;
+        Width = Math.Max(MinWidth, Math.Min(Width, Math.Floor(area.Width * 0.92)));
+        Height = Math.Max(MinHeight, Math.Min(Height, Math.Floor(area.Height * 0.90)));
+    }
+
+    /// <summary>Laufwerkswahl in der Titelleiste schrumpft mit, damit rechts die Fensterknoepfe Platz behalten.</summary>
+    private void FitDriveBox()
+    {
+        // Links App-Name, rechts zwei Symbole und drei Fensterknoepfe: je Seite rund 240 px
+        DriveBox.Width = Math.Clamp(ActualWidth - 480, 240, 440);
+    }
+
+    /// <summary>Beschriftung (zweiter TextBlock) der Befehlsknoepfe; der erste ist das Symbol.</summary>
+    private IEnumerable<(Button Button, TextBlock Glyph, TextBlock Label)> CommandLabels() =>
+        CommandPanel.Children.OfType<Button>()
+            .Select(b => b.Content as StackPanel)
+            .Where(sp => sp is { Children.Count: 2 } && sp.Children[0] is TextBlock && sp.Children[1] is TextBlock)
+            .Select(sp => ((Button)sp!.Parent, (TextBlock)sp.Children[0], (TextBlock)sp.Children[1]));
+
+    /// <summary>Knoepfe ohne eigenen Tooltip zeigen ihre Beschriftung als Tooltip - noetig, wenn nur das Symbol steht.</summary>
+    private void PrepareCompactCommands()
+    {
+        foreach (var (button, _, label) in CommandLabels())
+            if (button.ToolTip is null && BindingOperations.GetBindingBase(button, ToolTipProperty) is null)
+                button.SetBinding(ToolTipProperty, new Binding(nameof(TextBlock.Text)) { Source = label });
+    }
+
+    /// <summary>
+    /// Passt die Befehlsleiste nicht in die Breite, zeigen die Knoepfe nur ihr Symbol und
+    /// "Anteil nach" entfaellt. Gemessen wird immer die volle Form, damit nichts hin- und herspringt.
+    /// </summary>
+    private void FitCommandBar()
+    {
+        SetCompact(false);
+        var inf = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        CommandPanel.Measure(inf);
+        MetricPanel.Measure(inf);
+        var needed = CommandPanel.DesiredSize.Width + MetricPanel.DesiredSize.Width + 24 + 16;
+        SetCompact(needed > ActualWidth);
+    }
+
+    private void SetCompact(bool compact)
+    {
+        ShareByLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var (_, glyph, label) in CommandLabels())
+        {
+            label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            glyph.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 8, 0);
+        }
+    }
 
     private void LoadDrives()
     {
