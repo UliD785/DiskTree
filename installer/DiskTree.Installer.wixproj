@@ -4,8 +4,13 @@
   <PropertyGroup>
     <Version Condition="'$(Version)' == ''">1.0.0</Version>
     <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish\</PublishDir>
+    <!-- Mindestens benoetigte Runtime. Nur zum Pruefen der Abfrage hochsetzen (z. B. 99.0.0). -->
+    <RequiredDotNet Condition="'$(RequiredDotNet)' == ''">10.0.0</RequiredDotNet>
     <OutputName>DiskTree-$(Version)-x64</OutputName>
     <InstallerPlatform>x64</InstallerPlatform>
-    <DefineConstants>Version=$(Version);PublishDir=$(PublishDir);AssetsDir=$(MSBuildThisFileDirectory)..\src\DiskTree\Assets\</DefineConstants>
+    <DefineConstants>Version=$(Version);PublishDir=$(PublishDir);RequiredDotNet=$(RequiredDotNet);AssetsDir=$(MSBuildThisFileDirectory)..\src\DiskTree\Assets\</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="5.0.2" />
+  </ItemGroup>
 </Project>

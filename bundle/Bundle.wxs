@@ -1,0 +1,62 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+  <!--
+    Setup fuer DiskTree. Fehlt die .NET 10 Desktop Runtime (x64), wird sie bei Microsoft
+    geladen und installiert (braucht Adminrechte, Windows fragt per UAC). Ist sie da,
+    wird nur das MSI installiert.
+
+    Runtime aktualisieren: Werte aus
+    https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json
+    (windowsdesktop, win-x64, .exe) - Url, Hash (SHA512), Groesse per HEAD.
+    Eine neuere 10.x beim Nutzer genuegt immer; die feste Version gilt nur fuers Nachinstallieren.
+  -->
+  <Bundle Name="DiskTree"
+          Manufacturer="UliD785"
+          Version="$(var.Version)"
+          UpgradeCode="060BCF5D-A816-4FAF-A1C4-9E945E8DA434"
+          IconSourceFile="$(var.AssetsDir)DiskTree.ico"
+          AboutUrl="https://github.com/UliD785/DiskTree">
+
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense"
+                                              LicenseUrl="https://github.com/UliD785/DiskTree"
+                                              LogoFile="$(var.AssetsDir)DiskTree-64.png"
+                                              SuppressOptionsUI="yes"
+                                              ShowVersion="yes" />
+    </BootstrapperApplication>
+
+    <!-- Hoechste installierte 10.x der Desktop Runtime, leer wenn keine -->
+    <netfx:DotNetCoreSearch RuntimeType="desktop" Platform="x64" MajorVersion="10" Variable="DotNetDesktop10Version" />
+
+    <!--
+      PerMachine="no" mit Absicht: Mit "yes" wird das ganze Setup zur Maschinen-Installation
+      und fragt IMMER nach Adminrechten - auch wenn die Runtime schon da ist und nur das
+      Benutzer-MSI laeuft. So bleibt das Setup ohne UAC; der Runtime-Installer von
+      Microsoft fordert die Rechte selbst an, und nur dann, wenn er wirklich laeuft.
+    -->
+    <Chain>
+      <ExePackage Id="DotNetDesktopRuntime10"
+                  DisplayName=".NET 10 Desktop Runtime (x64)"
+                  DetectCondition="DotNetDesktop10Version &gt;= v10.0.0"
+                  PerMachine="no"
+                  Permanent="yes"
+                  Vital="yes"
+                  InstallArguments="/install /quiet /norestart"
+                  RepairArguments="/repair /quiet /norestart">
+        <ExePackagePayload Name="windowsdesktop-runtime-10.0.15-win-x64.exe"
+                           DownloadUrl="https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe"
+                           Hash="f838960962172f1a769c49fa600e6f60f56f8d08a28e3cb878890ffc2e3a7a2e1b65697588e23efa767b8b8e8523ec01f55e875120507dde16d9a0869102dab3"
+                           Size="60066584"
+                           Version="10.0.15.0"
+                           ProductName="Microsoft Windows Desktop Runtime - 10.0.15 (x64)"
+                           Description="Microsoft Windows Desktop Runtime - 10.0.15 (x64)" />
+        <!-- 1638: neuere Version schon da; 3010: Neustart noetig -->
+        <ExitCode Value="1638" Behavior="success" />
+        <ExitCode Value="3010" Behavior="scheduleReboot" />
+      </ExePackage>
+
+      <MsiPackage Id="DiskTreeMsi" SourceFile="$(var.MsiPath)" />
+    </Chain>
+  </Bundle>
+</Wix>

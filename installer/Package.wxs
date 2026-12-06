@@ -1,4 +1,5 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
   <!--
     Installation je Benutzer nach %LOCALAPPDATA%\Programs\DiskTree - ohne Adminrechte.
     Die UpgradeCode bleibt fuer alle Versionen gleich, sonst ersetzt eine neue Version die alte nicht.
@@ -13,8 +14,24 @@
            Language="1031"
            Codepage="1252">
 
-    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von DiskTree ist bereits installiert." />
+    <!-- AllowSameVersionUpgrades: ein neu gebautes MSI derselben Version ersetzt das alte,
+         statt sich daneben zu installieren (jeder Bau hat einen neuen ProductCode). -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Eine neuere Version von DiskTree ist bereits installiert." />
     <MediaTemplate EmbedCab="yes" />
+
+    <!--
+      Ohne .NET 10 Desktop Runtime startet DiskTree nicht. Ein MSI darf keine zweite
+      Installation anstossen - das uebernimmt DiskTree-Setup.exe (bundle/). Hier wird nur
+      geprueft und mit Hinweis abgebrochen. DOTNETDESKTOP10 ist "0", wenn eine passende
+      Runtime da ist (10.x, auch neuere Minor-Versionen).
+    -->
+    <netfx:DotNetCompatibilityCheck Property="DOTNETDESKTOP10"
+                                    RuntimeType="desktop"
+                                    Platform="x64"
+                                    Version="$(var.RequiredDotNet)"
+                                    RollForward="latestMinor" />
+    <Launch Condition="Installed OR DOTNETDESKTOP10=&quot;0&quot;"
+            Message="DiskTree braucht die .NET 10 Desktop Runtime (x64). Bitte DiskTree-Setup.exe verwenden, es installiert sie mit. Oder selbst laden: https://dotnet.microsoft.com/download/dotnet/10.0" />
 
     <Icon Id="DiskTreeIcon" SourceFile="$(var.AssetsDir)DiskTree.ico" />
     <Property Id="ARPPRODUCTICON" Value="DiskTreeIcon" />

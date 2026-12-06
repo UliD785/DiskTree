@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
 
     <ApplicationIcon>Assets\DiskTree.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>DiskTree</Product>
     <Description>Speicherplatz als Baum</Description>
     <Copyright>UliD785</Copyright>

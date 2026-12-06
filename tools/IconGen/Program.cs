@@ -21,6 +21,8 @@ internal static class Program
         var images = Sizes.Select(s => (size: s, data: s >= 256 ? Png(Render(s)) : Dib(Render(s)))).ToList();
         WriteIco(Path.Combine(outDir, "DiskTree.ico"), images);
         File.WriteAllBytes(Path.Combine(outDir, "DiskTree.png"), images.Single(i => i.size == 256).data);
+        // Logo im Setup-Fenster (bundle/Bundle.wxs)
+        File.WriteAllBytes(Path.Combine(outDir, "DiskTree-64.png"), Png(Render(64)));
         Console.WriteLine($"Geschrieben: {Path.GetFullPath(outDir)} (DiskTree.ico mit {images.Count} Groessen, DiskTree.png)");
         return 0;
     }
