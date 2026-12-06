@@ -57,15 +57,19 @@ public sealed class Loc : INotifyPropertyChanged
         : StringsDe.Map.TryGetValue(key, out var de) ? de
         : key;
 
+    // Anzeigesprache von Windows, festgehalten bevor Set() die UI-Kultur des Prozesses umstellt.
+    // Danach liefert CurrentUICulture nur noch die zuletzt gewaehlte Sprache.
+    private static readonly CultureInfo WindowsUiCulture = CultureInfo.CurrentUICulture;
+
     /// <summary>Sprache von Windows, wenn unterstuetzt, sonst Englisch.</summary>
     public static string SystemLanguage
     {
         get
         {
-            var two = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
-            var ui = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            var ui = WindowsUiCulture.TwoLetterISOLanguageName;
             if (Tables.ContainsKey(ui)) return ui;
-            return Tables.ContainsKey(two) ? two : "en";
+            var installed = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
+            return Tables.ContainsKey(installed) ? installed : "en";
         }
     }
 
