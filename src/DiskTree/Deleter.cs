@@ -3,6 +3,22 @@ using System.Runtime.InteropServices;
 
 namespace DiskTree;
 
+/// <summary>Zwischenstand beim Loeschen, von einem Fortschrittsdialog abgelesen.</summary>
+public sealed class DeleteProgress
+{
+    private long _bytes, _files, _skipped;
+    private volatile string _current = "";
+    public long Bytes => Interlocked.Read(ref _bytes);
+    public long Files => Interlocked.Read(ref _files);
+    public long SkippedFiles => Interlocked.Read(ref _skipped);
+    public string Current => _current;
+    /// <summary>Was gerade bearbeitet wird (z. B. der Bereich beim Aufraeumen).</summary>
+    public volatile string Stage = "";
+    public void Deleted(string path, long bytes) { Interlocked.Add(ref _bytes, bytes); Interlocked.Increment(ref _files); _current = path; }
+    public void Skipped(string path) { Interlocked.Increment(ref _skipped); _current = path; }
+    public void Add(long bytes, long files) { Interlocked.Add(ref _bytes, bytes); Interlocked.Add(ref _files, files); }
+}
+
 /// <summary>Loeschen: in den Papierkorb, endgueltig, oder den Inhalt eines Ordners leeren.</summary>
 public static class Deleter
 {
@@ -102,13 +118,13 @@ public static class Deleter
     // ---------- Endgueltig ----------
 
     /// <summary>Loescht Datei oder Ordner samt Inhalt. Gesperrte Dateien bleiben stehen und werden gezaehlt.</summary>
-    public static Result DeletePermanently(string path, CancellationToken ct)
+    public static Result DeletePermanently(string path, CancellationToken ct, DeleteProgress? progress = null)
     {
-        if (File.Exists(path)) return DeleteFile(new FileInfo(path));
+        if (File.Exists(path)) return DeleteFile(new FileInfo(path), progress);
         if (!Directory.Exists(path)) return Result.Empty;
         var info = new DirectoryInfo(path);
         if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return TryDeleteDirectory(info);   // nur den Link
-        var r = DeleteContents(path, null, ct);
+        var r = DeleteContents(path, null, ct, progress);
         return r.Add(TryDeleteDirectory(new DirectoryInfo(path)));
     }
 
@@ -118,13 +134,13 @@ public static class Deleter
     /// noch einem laufenden Programm. Verknuepfte Ordner (Junctions) werden nur als Link
     /// entfernt, nie durchlaufen.
     /// </summary>
-    public static Result DeleteContents(string dir, TimeSpan? olderThan, CancellationToken ct)
+    public static Result DeleteContents(string dir, TimeSpan? olderThan, CancellationToken ct, DeleteProgress? progress = null)
     {
         var cutoff = olderThan is { } t ? DateTime.UtcNow - t : DateTime.MaxValue;
-        return Clear(new DirectoryInfo(dir), cutoff, ct);
+        return Clear(new DirectoryInfo(dir), cutoff, ct, progress);
     }
 
-    private static Result Clear(DirectoryInfo dir, DateTime cutoff, CancellationToken ct)
+    private static Result Clear(DirectoryInfo dir, DateTime cutoff, CancellationToken ct, DeleteProgress? progress)
     {
         var result = Result.Empty;
         IEnumerable<FileSystemInfo> entries;
@@ -139,7 +155,7 @@ public static class Deleter
             ct.ThrowIfCancellationRequested();
             if (e is FileInfo f)
             {
-                if (f.LastWriteTimeUtc < cutoff) result = result.Add(DeleteFile(f));
+                if (f.LastWriteTimeUtc < cutoff) result = result.Add(DeleteFile(f, progress));
             }
             else if (e is DirectoryInfo d)
             {
@@ -149,7 +165,7 @@ public static class Deleter
                     if (d.LastWriteTimeUtc < cutoff) result = result.Add(TryDeleteDirectory(d));
                     continue;
                 }
-                result = result.Add(Clear(d, cutoff, ct));
+                result = result.Add(Clear(d, cutoff, ct, progress));
                 // Ordner nur entfernen, wenn er danach leer ist
                 if (!d.EnumerateFileSystemInfos().Any()) result = result.Add(TryDeleteDirectory(d));
             }
@@ -157,17 +173,19 @@ public static class Deleter
         return result;
     }
 
-    private static Result DeleteFile(FileInfo f)
+    private static Result DeleteFile(FileInfo f, DeleteProgress? progress)
     {
         try
         {
             var size = f.Length;
             if (f.IsReadOnly) f.IsReadOnly = false;
             f.Delete();
+            progress?.Deleted(f.FullName, size);
             return new Result(size, 1, 0, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            progress?.Skipped(f.FullName);
             return new Result(0, 0, 1, $"{f.FullName}: {ex.Message}");
         }
     }

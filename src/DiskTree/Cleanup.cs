@@ -48,9 +48,24 @@ public sealed class CleanupItem : INotifyPropertyChanged
     private string _note = "";
     private bool _blocked;
 
+    private bool _isMeasuring;
+    // Waehrend des Messens von mehreren Threads hochgezaehlt, vom UI-Takt abgelesen
+    internal long LiveBytes;
+    internal long LiveFiles;
+
     public long Size { get => _size; set { _size = value; Changed(); Changed(nameof(SizeText)); Changed(nameof(CanSelect)); } }
-    public long Count { get => _count; set { _count = value; Changed(); } }
-    public string SizeText => _size < 0 ? "…" : Kind == CleanupKind.Hint && _size == 0 ? "" : Fmt.Size(_size);
+    public long Count { get => _count; set { _count = value; Changed(); Changed(nameof(CountText)); } }
+    public string SizeText => _isMeasuring
+        ? (Interlocked.Read(ref LiveBytes) is var b and > 0 ? Fmt.Size(b) : "")
+        : _size < 0 ? "" : Kind == CleanupKind.Hint && _size == 0 ? "" : Fmt.Size(_size);
+    public string CountText => _isMeasuring
+        ? $"{Fmt.Count(Interlocked.Read(ref LiveFiles))} Dateien …"
+        : _count <= 0 ? ""
+        : Kind == CleanupKind.RecycleBin ? (_count == 1 ? "1 Element" : $"{Fmt.Count(_count)} Elemente")
+        : _count == 1 ? "1 Datei" : $"{Fmt.Count(_count)} Dateien";
+    public bool IsMeasuring { get => _isMeasuring; set { _isMeasuring = value; Changed(); Changed(nameof(SizeText)); Changed(nameof(CountText)); } }
+    /// <summary>Zwischenstand anzeigen (vom UI-Takt).</summary>
+    public void RefreshLive() { Changed(nameof(SizeText)); Changed(nameof(CountText)); }
     public bool IsChecked { get => _isChecked; set { _isChecked = value; Changed(); } }
     public string Note { get => _note; set { _note = value; Changed(); Changed(nameof(HasNote)); } }
     public bool HasNote => _note.Length > 0;
@@ -147,16 +162,39 @@ public static class Cleanup
 
     private static IEnumerable<CleanupItem> Browsers()
     {
+        // Erkannt wird am Datenordner: Wer den Browser nie gestartet hat, hat auch keinen Cache.
+        // Pfade relativ zu %LOCALAPPDATA%. Prozessnamen ohne .exe.
         (string name, string userData, string process)[] chromium =
         [
-            ("Google Chrome", Path.Combine(Local, @"Google\Chrome\User Data"), "chrome"),
-            ("Microsoft Edge", Path.Combine(Local, @"Microsoft\Edge\User Data"), "msedge"),
-            ("Brave", Path.Combine(Local, @"BraveSoftware\Brave-Browser\User Data"), "brave"),
-            ("Vivaldi", Path.Combine(Local, @"Vivaldi\User Data"), "vivaldi"),
-            ("Opera", Path.Combine(Local, @"Opera Software\Opera Stable"), "opera"),
+            ("Google Chrome", @"Google\Chrome\User Data", "chrome"),
+            ("Google Chrome Beta", @"Google\Chrome Beta\User Data", "chrome"),
+            ("Google Chrome Dev", @"Google\Chrome Dev\User Data", "chrome"),
+            ("Google Chrome Canary", @"Google\Chrome SxS\User Data", "chrome"),
+            ("Chromium", @"Chromium\User Data", "chrome"),
+            ("Microsoft Edge", @"Microsoft\Edge\User Data", "msedge"),
+            ("Microsoft Edge Beta", @"Microsoft\Edge Beta\User Data", "msedge"),
+            ("Microsoft Edge Dev", @"Microsoft\Edge Dev\User Data", "msedge"),
+            ("Microsoft Edge Canary", @"Microsoft\Edge SxS\User Data", "msedge"),
+            ("Brave", @"BraveSoftware\Brave-Browser\User Data", "brave"),
+            ("Brave Beta", @"BraveSoftware\Brave-Browser-Beta\User Data", "brave"),
+            ("Brave Nightly", @"BraveSoftware\Brave-Browser-Nightly\User Data", "brave"),
+            ("Vivaldi", @"Vivaldi\User Data", "vivaldi"),
+            ("Opera", @"Opera Software\Opera Stable", "opera"),
+            ("Opera GX", @"Opera Software\Opera GX Stable", "opera"),
+            ("Opera Air", @"Opera Software\Opera Air Stable", "opera"),
+            ("Arc", @"Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4\LocalCache\Local\Arc\User Data", "Arc"),
+            ("Yandex Browser", @"Yandex\YandexBrowser\User Data", "browser"),
+            ("Thorium", @"Thorium\User Data", "thorium"),
+            ("Avast Secure Browser", @"AVAST Software\Browser\User Data", "AvastBrowser"),
+            ("AVG Secure Browser", @"AVG\Browser\User Data", "AVGBrowser"),
+            ("Epic Privacy Browser", @"Epic Privacy Browser\User Data", "epic"),
+            ("Comodo Dragon", @"Comodo\Dragon\User Data", "dragon"),
+            ("Cốc Cốc", @"CocCoc\Browser\User Data", "browser"),
+            ("Cent Browser", @"CentBrowser\User Data", "chrome"),
         ];
-        foreach (var (name, userData, process) in chromium)
+        foreach (var (name, relative, process) in chromium)
         {
+            var userData = Path.Combine(Local, relative);
             if (!Directory.Exists(userData)) continue;
             var paths = new List<string>();
             paths.AddRange(ChromiumRootCaches.Select(c => Path.Combine(userData, c)));
@@ -179,21 +217,34 @@ public static class Cleanup
             };
         }
 
-        var firefox = Path.Combine(Local, @"Mozilla\Firefox\Profiles");
-        if (Directory.Exists(firefox))
+        // Firefox und Ableger: Cache liegt unter %LOCALAPPDATA%\...\Profiles\<Profil>\cache2
+        (string name, string profiles, string process)[] gecko =
+        [
+            ("Mozilla Firefox", @"Mozilla\Firefox\Profiles", "firefox"),
+            ("Waterfox", @"Waterfox\Profiles", "waterfox"),
+            ("LibreWolf", @"librewolf\Profiles", "librewolf"),
+            ("Floorp", @"Floorp\Profiles", "floorp"),
+            ("Zen Browser", @"zen\Profiles", "zen"),
+            ("Mullvad Browser", @"Mullvad\MullvadBrowser\Profiles", "mullvadbrowser"),
+            ("Pale Moon", @"Moonchild Productions\Pale Moon\Profiles", "palemoon"),
+            ("SeaMonkey", @"Mozilla\SeaMonkey\Profiles", "seamonkey"),
+        ];
+        foreach (var (name, relative, process) in gecko)
         {
+            var root = Path.Combine(Local, relative);
+            if (!Directory.Exists(root)) continue;
             var paths = new List<string>();
             try
             {
-                foreach (var p in Directory.EnumerateDirectories(firefox))
-                    paths.AddRange(new[] { "cache2", "startupCache", "thumbnails", "shader-cache" }.Select(c => Path.Combine(p, c)));
+                foreach (var p in Directory.EnumerateDirectories(root))
+                    paths.AddRange(new[] { "cache2", "startupCache", "thumbnails", "shader-cache", "jumpListCache" }.Select(c => Path.Combine(p, c)));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             yield return new CleanupItem
             {
-                Group = "Browser", Name = "Mozilla Firefox – Cache", Glyph = "\uE774", Recommended = true,
+                Group = "Browser", Name = name + " – Cache", Glyph = "\uE774", Recommended = true,
                 Description = "Zwischengespeicherte Seiten und Bilder aller Profile. Lesezeichen, Verlauf und Anmeldungen bleiben erhalten.",
-                Paths = paths, Processes = ["firefox"], ProcessLabel = "Firefox",
+                Paths = paths, Processes = [process], ProcessLabel = name,
             };
         }
     }
@@ -261,31 +312,39 @@ public static class Cleanup
     /// <summary>Misst, was beim Bereinigen frei wuerde, und setzt Hinweise (Programm laeuft, Adminrechte).</summary>
     public static void Measure(CleanupItem item, CancellationToken ct)
     {
+        Interlocked.Exchange(ref item.LiveBytes, 0);
+        Interlocked.Exchange(ref item.LiveFiles, 0);
+        item.IsMeasuring = true;
         long size = 0, count = 0;
-        switch (item.Kind)
+        try
         {
-            case CleanupKind.RecycleBin:
-                (size, count) = Deleter.RecycleBinSize();
-                break;
-            case CleanupKind.Hint:
-                foreach (var p in item.Paths)
-                {
-                    if (File.Exists(p)) { size += FileLength(p); count++; }
-                    else if (Directory.Exists(p)) { var (s, c) = SumFiles(p, null, "*", ct, recurse: true); size += s; count += c; }
-                }
-                break;
-            default:
-                var cutoff = item.OlderThan is { } t ? DateTime.UtcNow - t : (DateTime?)null;
-                var winDir = Normalize(WinDir);
-                foreach (var p in item.Paths.Where(Directory.Exists))
-                {
-                    // Im Windows-Ordner selbst nur die oberste Ebene (MEMORY.DMP), nicht das ganze System
-                    var recurse = !(item.Kind == CleanupKind.Files && Normalize(p) == winDir);
-                    var (s, c) = SumFiles(p, cutoff, item.Pattern ?? "*", ct, recurse);
-                    size += s; count += c;
-                }
-                break;
+            switch (item.Kind)
+            {
+                case CleanupKind.RecycleBin:
+                    (size, count) = Deleter.RecycleBinSize();
+                    break;
+                case CleanupKind.Hint:
+                    foreach (var p in item.Paths)
+                    {
+                        if (File.Exists(p)) { size += FileLength(p); count++; }
+                        else if (Directory.Exists(p)) SumFiles(item, p, null, "*", recurse: true, ct);
+                    }
+                    break;
+                default:
+                    var cutoff = item.OlderThan is { } t ? DateTime.UtcNow - t : (DateTime?)null;
+                    var winDir = Normalize(WinDir);
+                    foreach (var p in item.Paths.Where(Directory.Exists))
+                    {
+                        // Im Windows-Ordner selbst nur die oberste Ebene (MEMORY.DMP), nicht das ganze System
+                        var recurse = !(item.Kind == CleanupKind.Files && Normalize(p) == winDir);
+                        SumFiles(item, p, cutoff, item.Pattern ?? "*", recurse, ct);
+                    }
+                    break;
+            }
+            size += Interlocked.Read(ref item.LiveBytes);
+            count += Interlocked.Read(ref item.LiveFiles);
         }
+        finally { item.IsMeasuring = false; }
 
         var notes = new List<string>();
         var running = item.Processes.Any(n => Process.GetProcessesByName(n).Length > 0);
@@ -316,36 +375,90 @@ public static class Cleanup
         catch (Exception) { return 0; }
     }
 
-    private static (long size, long count) SumFiles(string dir, DateTime? cutoff, string pattern, CancellationToken ct, bool recurse)
+    /// <summary>Threads je Bereich beim Zaehlen. Mehrere Bereiche laufen zugleich.</summary>
+    private const int WalkWorkers = 8;
+
+    private readonly record struct WalkEntry(bool IsDir, bool IsLink, string? DirName, long Length, DateTime ModifiedUtc, bool Matches);
+
+    /// <summary>
+    /// Zaehlt Dateien unter <paramref name="root"/> mit mehreren Threads und schreibt den
+    /// Zwischenstand laufend in <see cref="CleanupItem.LiveBytes"/>/<see cref="CleanupItem.LiveFiles"/>.
+    /// Gleiche Arbeitsliste wie der Scanner: jeder Thread nimmt den naechsten Ordner.
+    /// Junctions und Links werden nie betreten.
+    /// </summary>
+    private static void SumFiles(CleanupItem item, string root, DateTime? cutoff, string pattern, bool recurse, CancellationToken outer)
     {
-        long size = 0, count = 0;
-        try
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(outer);
+        var ct = cts.Token;
+        var work = new System.Collections.Concurrent.ConcurrentStack<string>();
+        using var available = new SemaphoreSlim(0);
+        long pending = 1;
+        var matchAll = pattern == "*";
+        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true, BufferSize = 64 * 1024 };
+        work.Push(root);
+        available.Release();
+
+        void Run()
         {
-            var e = new FileSystemEnumerable<(long len, DateTime mod)>(dir, (ref FileSystemEntry x) => (x.Length, x.LastWriteTimeUtc.UtcDateTime),
-                new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true, RecurseSubdirectories = recurse })
+            try
             {
-                ShouldIncludePredicate = (ref FileSystemEntry x) => !x.IsDirectory && FileSystemName.MatchesSimpleExpression(pattern, x.FileName),
-                // Nie in Junctions oder Links hinein
-                ShouldRecursePredicate = (ref FileSystemEntry x) => (x.Attributes & FileAttributes.ReparsePoint) == 0,
-            };
-            foreach (var (len, mod) in e)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (cutoff is { } c && mod >= c) continue;
-                size += len;
-                count++;
+                while (true)
+                {
+                    available.Wait(ct);
+                    if (!work.TryPop(out var dir)) return;
+                    var subdirs = new List<string>();
+                    long bytes = 0, files = 0;
+                    try
+                    {
+                        var e = new FileSystemEnumerable<WalkEntry>(dir, (ref FileSystemEntry x) => new WalkEntry(
+                            x.IsDirectory,
+                            (x.Attributes & FileAttributes.ReparsePoint) != 0,
+                            x.IsDirectory ? x.FileName.ToString() : null,
+                            x.Length,
+                            x.LastWriteTimeUtc.UtcDateTime,
+                            !x.IsDirectory && (matchAll || FileSystemName.MatchesSimpleExpression(pattern, x.FileName))), options);
+                        foreach (var x in e)
+                        {
+                            if (x.IsDir) { if (recurse && !x.IsLink) subdirs.Add(Path.Combine(dir, x.DirName!)); continue; }
+                            if (!x.Matches || (cutoff is { } c && x.ModifiedUtc >= c)) continue;
+                            bytes += x.Length;
+                            files++;
+                        }
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                    Interlocked.Add(ref item.LiveBytes, bytes);
+                    Interlocked.Add(ref item.LiveFiles, files);
+
+                    if (subdirs.Count > 0)
+                    {
+                        Interlocked.Add(ref pending, subdirs.Count);
+                        work.PushRange([.. subdirs]);
+                        available.Release(subdirs.Count);
+                    }
+                    if (Interlocked.Decrement(ref pending) == 0) available.Release(WalkWorkers);
+                }
             }
+            catch (OperationCanceledException) { }
+            catch (Exception) { cts.Cancel(); }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        return (size, count);
+
+        var threads = Enumerable.Range(0, WalkWorkers).Select(_ => new Thread(Run, 512 * 1024) { IsBackground = true }).ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+        outer.ThrowIfCancellationRequested();
     }
 
     // ---------- Bereinigen ----------
 
-    public static Deleter.Result Clean(CleanupItem item, CancellationToken ct)
+    public static Deleter.Result Clean(CleanupItem item, CancellationToken ct, DeleteProgress? progress = null)
     {
         if (item.Blocked || item.Kind == CleanupKind.Hint) return Deleter.Result.Empty;
-        if (item.Kind == CleanupKind.RecycleBin) return Deleter.EmptyRecycleBin();
+        if (item.Kind == CleanupKind.RecycleBin)
+        {
+            var r = Deleter.EmptyRecycleBin();
+            progress?.Add(r.FreedBytes, r.Deleted);
+            return r;
+        }
 
         var result = Deleter.Result.Empty;
         var winDir = Normalize(WinDir);
@@ -357,14 +470,14 @@ public static class Cleanup
             if (item.Kind == CleanupKind.Files)
             {
                 var recurse = Normalize(p) != winDir;
-                result = result.Add(DeleteMatching(p, item.Pattern ?? "*", recurse, ct));
+                result = result.Add(DeleteMatching(p, item.Pattern ?? "*", recurse, ct, progress));
             }
-            else result = result.Add(Deleter.DeleteContents(p, item.OlderThan, ct));
+            else result = result.Add(Deleter.DeleteContents(p, item.OlderThan, ct, progress));
         }
         return result;
     }
 
-    private static Deleter.Result DeleteMatching(string dir, string pattern, bool recurse, CancellationToken ct)
+    private static Deleter.Result DeleteMatching(string dir, string pattern, bool recurse, CancellationToken ct, DeleteProgress? progress)
     {
         var result = Deleter.Result.Empty;
         List<string> files;
@@ -382,7 +495,7 @@ public static class Cleanup
         foreach (var f in files)
         {
             ct.ThrowIfCancellationRequested();
-            result = result.Add(Deleter.DeletePermanently(f, ct));
+            result = result.Add(Deleter.DeletePermanently(f, ct, progress));
         }
         return result;
     }

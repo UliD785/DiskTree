@@ -18,9 +18,16 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
   werden nur als Link entfernt, nie ihr Ziel.
 - **Aufräumen**: Empfehlungen mit Größe – Temp-Dateien (älter als ein Tag), Papierkorb,
   Fehlerberichte, Absturzabbilder, Miniaturansichten, Shader-Caches, Windows-Update-Downloads,
-  Browser-Caches (Chrome, Edge, Brave, Vivaldi, Opera, Firefox – nur wenn der Browser geschlossen ist),
-  Entwickler-Caches (NuGet, npm, Yarn, pip, Gradle) und Hinweise zu Downloads, hiberfil.sys und Windows.old.
-  Gelöscht wird nur, was angehakt ist; Dateien in Verwendung bleiben stehen.
+  Browser-Caches, Entwickler-Caches (NuGet, npm, Yarn, pip, Gradle) und Hinweise zu Downloads,
+  hiberfil.sys und Windows.old. Gelöscht wird nur, was angehakt ist; Dateien in Verwendung bleiben stehen.
+  Die Größen erscheinen live, während gezählt wird; die Liste bleibt dabei bedienbar. Das Bereinigen
+  zeigt einen Fortschrittsdialog und lässt sich abbrechen.
+- **Erkannte Browser** (am Datenordner, je Kanal und Profil; ein laufender Browser wird übersprungen):
+  Chromium-Familie – Chrome (Stable, Beta, Dev, Canary), Chromium, Edge (Stable, Beta, Dev, Canary),
+  Brave (Stable, Beta, Nightly), Vivaldi, Opera, Opera GX, Opera Air, Arc, Yandex, Thorium, Avast,
+  AVG, Epic, Comodo Dragon, Cốc Cốc, Cent; Gecko-Familie – Firefox, Waterfox, LibreWolf, Floorp,
+  Zen, Mullvad, Pale Moon, SeaMonkey.
+- Eigene Dialoge und Fenster im Stil der App statt der Windows-Standardfenster.
 
 Junctions und symbolische Links werden angezeigt, aber nicht verfolgt – sonst zählte ihr Inhalt doppelt.
 
@@ -39,7 +46,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.1.0
+.\build-msi.ps1 -Version 1.2.0
 ```
 
 Ergebnis: `artifacts\DiskTree-Setup-<Version>.exe` und `artifacts\DiskTree-<Version>-x64.msi`.

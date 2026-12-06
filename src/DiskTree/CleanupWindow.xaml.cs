@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Threading;
 
 namespace DiskTree;
 
@@ -10,7 +11,10 @@ public partial class CleanupWindow : Window
 {
     private readonly Action<string> _scanPath;
     private List<CleanupItem> _items = [];
-    private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _measureCts;
+    private bool _cleaning;
+    private int _measured;
+    private readonly DispatcherTimer _liveTimer;
 
     /// <summary>Summe dessen, was in diesem Fenster freigegeben wurde.</summary>
     public long FreedBytes { get; private set; }
@@ -21,47 +25,86 @@ public partial class CleanupWindow : Window
         InitializeComponent();
         _scanPath = scanPath;
         AdminButton.Visibility = Cleanup.IsAdmin ? Visibility.Collapsed : Visibility.Visible;
+
+        // Zwischenstaende der laufenden Zaehlungen sichtbar machen
+        _liveTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(150), DispatcherPriority.Background, (_, _) => RefreshLive(), Dispatcher);
+        _liveTimer.Stop();
+
         Loaded += async (_, _) => await Reload(keepChoice: false);
-        Closing += (_, e) => { if (_cts is not null) e.Cancel = true; };   // nicht mitten im Loeschen
+        Closing += (_, e) => { if (_cleaning) e.Cancel = true; else _measureCts?.Cancel(); };
+        StateChanged += (_, _) => Root.Margin = WindowState == WindowState.Maximized ? new Thickness(8) : new Thickness(0);
     }
 
     private async Task Reload(bool keepChoice)
     {
+        _measureCts?.Cancel();
         var previous = _items.Where(i => i.IsChecked).Select(i => i.Name).ToHashSet();
         foreach (var i in _items) i.PropertyChanged -= Item_PropertyChanged;
 
         _items = Cleanup.Discover();
         foreach (var i in _items)
         {
-            if (i.Name == "Downloads") i.Action = () => { _scanPath(i.Paths[0]); Close(); };
             if (i.Kind == CleanupKind.Hint && i.Action is null && i.Paths.Count > 0 && System.IO.Directory.Exists(i.Paths[0]))
-                i.Action = () => { _scanPath(i.Paths[0]); Close(); };
+            {
+                var path = i.Paths[0];
+                i.Action = () => { _scanPath(path); Close(); };
+            }
             i.PropertyChanged += Item_PropertyChanged;
         }
         ((CollectionViewSource)Resources["Grouped"]).Source = _items;
 
-        SetBusy(true, "", "Prüfe …");
-        _cts = new CancellationTokenSource();
+        var cts = _measureCts = new CancellationTokenSource();
+        _measured = 0;
+        MeasurePanel.Visibility = Visibility.Visible;
+        RefreshButton.IsEnabled = false;
+        SetStatus("", "Prüfe …");
+        _liveTimer.Start();
+        RefreshLive();
         try
         {
-            var ct = _cts.Token;
-            await Task.Run(() => Parallel.ForEach(_items, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = 4 },
-                item => Cleanup.Measure(item, ct)), ct);
-
-            foreach (var i in _items)
-                i.IsChecked = i.CanSelect && (keepChoice ? previous.Contains(i.Name) : i.Recommended);
+            var ct = cts.Token;
+            // Grosse Bereiche zuerst anstossen, damit sie nicht als letzte allein laufen
+            var order = _items.OrderByDescending(i => i.Group == "System" && i.Name.StartsWith("Temp", StringComparison.Ordinal))
+                              .ThenByDescending(i => i.Group is "Entwicklung" or "Browser").ToList();
+            await Task.Run(() => Parallel.ForEach(order, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = 6 }, item =>
+            {
+                Cleanup.Measure(item, ct);
+                Interlocked.Increment(ref _measured);
+                // Empfohlenes sofort anhaken, sobald es gemessen ist
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (!ct.IsCancellationRequested)
+                        item.IsChecked = item.CanSelect && (keepChoice ? previous.Contains(item.Name) : item.Recommended);
+                });
+            }), ct);
 
             var total = _items.Where(i => i.Kind != CleanupKind.Hint && !i.Blocked).Sum(i => Math.Max(0, i.Size));
             SetStatus("", $"Insgesamt {Fmt.Size(total)} in {Fmt.Count(_items.Count(i => i.CanSelect))} Bereichen bereinigbar.");
         }
-        catch (OperationCanceledException) { SetStatus("", "Abgebrochen."); }
+        catch (OperationCanceledException) { return; }
         finally
         {
-            _cts.Dispose();
-            _cts = null;
-            SetBusy(false, null, null);
-            UpdateSelected();
+            if (cts == _measureCts)
+            {
+                _liveTimer.Stop();
+                MeasurePanel.Visibility = Visibility.Collapsed;
+                RefreshButton.IsEnabled = true;
+                _measureCts = null;
+            }
+            cts.Dispose();
+            RefreshLive();
         }
+    }
+
+    private void RefreshLive()
+    {
+        foreach (var i in _items.Where(i => i.IsMeasuring)) i.RefreshLive();
+        var n = _items.Count;
+        MeasureBar.Value = n == 0 ? 0 : (double)_measured / n;
+        MeasureCount.Text = $"{_measured} von {n}";
+        var running = _items.Where(i => i.IsMeasuring).Select(i => i.Name).ToList();
+        MeasureText.Text = running.Count == 0 ? "Prüfe Bereiche …" : "Zähle: " + string.Join(", ", running);
+        UpdateSelected();
     }
 
     private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -74,15 +117,8 @@ public partial class CleanupWindow : Window
     {
         var selected = _items.Where(i => i.IsChecked && i.CanSelect).ToList();
         SelectedText.Text = Fmt.Size(selected.Sum(i => i.Size));
-        CleanButton.IsEnabled = _cts is null && selected.Count > 0;
-    }
-
-    private void SetBusy(bool busy, string? glyph, string? text)
-    {
-        RefreshButton.IsEnabled = !busy;
-        CleanButton.IsEnabled = !busy;
-        ItemsList.IsEnabled = !busy;
-        if (glyph is not null) SetStatus(glyph, text ?? "");
+        SelectedCount.Text = selected.Count == 1 ? "1 Bereich" : $"{selected.Count} Bereiche";
+        CleanButton.IsEnabled = !_cleaning && selected.Count > 0;
     }
 
     private void SetStatus(string glyph, string text)
@@ -97,37 +133,43 @@ public partial class CleanupWindow : Window
     {
         var selected = _items.Where(i => i.IsChecked && i.CanSelect).ToList();
         if (selected.Count == 0) return;
+        var planned = selected.Sum(i => i.Size);
 
-        var list = string.Join("\n", selected.Select(i => $"  •  {i.Name} – {Fmt.Size(i.Size)}"));
-        var text = $"Diese Bereiche endgültig bereinigen?\n\n{list}\n\nZusammen {Fmt.Size(selected.Sum(i => i.Size))}. " +
-                   "Das geht nicht über den Papierkorb und lässt sich nicht rückgängig machen.";
-        if (MessageBox.Show(this, text, "Bereinigen", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        var list = string.Join("\n", selected.Select(i => $"•  {i.Name}  –  {Fmt.Size(i.Size)}"));
+        if (!ThemedDialog.Confirm(this, $"{Fmt.Size(planned)} freigeben?",
+                "Die angehakten Bereiche werden endgültig geleert – nicht über den Papierkorb. Dateien, die gerade in Verwendung sind, bleiben stehen.",
+                list, "Bereinigen", "Abbrechen", DialogTone.Danger))
             return;
 
-        _cts = new CancellationTokenSource();
-        SetBusy(true, "", "Bereinige …");
-        var total = Deleter.Result.Empty;
-        try
+        _measureCts?.Cancel();
+        _cleaning = true;
+        UpdateSelected();
+        var progress = new DeleteProgress();
+        var result = ProgressDialog.Run(this, "Räume auf", planned, progress, ct =>
         {
-            var ct = _cts.Token;
+            var total = Deleter.Result.Empty;
             foreach (var item in selected)
             {
-                SetStatus("", $"Bereinige {item.Name} …");
-                var r = await Task.Run(() => Cleanup.Clean(item, ct), ct);
-                total = total.Add(r);
+                ct.ThrowIfCancellationRequested();
+                progress.Stage = item.Name;
+                total = total.Add(Cleanup.Clean(item, ct, progress));
             }
-        }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            _cts.Dispose();
-            _cts = null;
-        }
+            return total;
+        }, canceledResult: new Deleter.Result(progress.Bytes, progress.Files, progress.SkippedFiles, "abgebrochen"));
+        _cleaning = false;
 
-        FreedBytes += total.FreedBytes;
-        var skipped = total.Skipped > 0 ? $" {Fmt.Count(total.Skipped)} Dateien waren in Verwendung oder ohne Recht und sind geblieben." : "";
+        // Bei Abbruch steht im Ergebnis nur der Stand vor dem Start - den echten liefert progress
+        var freed = Math.Max(result.FreedBytes, progress.Bytes);
+        var files = Math.Max(result.Deleted, progress.Files);
+        var skipped = Math.Max(result.Skipped, progress.SkippedFiles);
+        FreedBytes += freed;
+
+        var canceled = result.FirstError == "abgebrochen";
+        var detail = skipped > 0 ? $"{Fmt.Count(skipped)} Dateien waren in Verwendung oder ohne Recht und sind geblieben." : null;
+        ThemedDialog.Show(this, canceled ? $"Abgebrochen – {Fmt.Size(freed)} freigegeben" : $"{Fmt.Size(freed)} freigegeben",
+            $"{Fmt.Count(files)} Dateien gelöscht.", detail, canceled ? DialogTone.Warning : DialogTone.Success);
+        SetStatus("", $"{Fmt.Size(freed)} freigegeben ({Fmt.Count(files)} Dateien).");
         await Reload(keepChoice: false);
-        SetStatus("", $"{Fmt.Size(total.FreedBytes)} freigegeben ({Fmt.Count(total.Deleted)} Dateien).{skipped}");
     }
 
     private void HintAction_Click(object sender, RoutedEventArgs e)
@@ -143,7 +185,7 @@ public partial class CleanupWindow : Window
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--cleanup") { UseShellExecute = true, Verb = "runas" });
             Application.Current.Shutdown();
         }
-        catch (System.ComponentModel.Win32Exception) { SetStatus("", "Ohne Adminrechte weiter."); }
+        catch (Win32Exception) { SetStatus("", "Ohne Adminrechte weiter."); }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

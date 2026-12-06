@@ -103,6 +103,7 @@ public partial class MainWindow : Window
         {
             SetStatus("", $"Aufgeräumt: {Fmt.Size(w.FreedBytes)} freigegeben. Neu scannen zeigt den aktuellen Stand im Baum.");
             if (_root is not null) ShowDriveUsage(_root.FullPath, _root);
+            else RefreshDrives();
         }
         if (scanAfter is not null && _cts is null)
         {
@@ -114,6 +115,28 @@ public partial class MainWindow : Window
     // ---------- Laufwerke ----------
 
     private void LoadDrives()
+    {
+        _drives = ReadDrives();
+        DriveBox.ItemsSource = _drives;
+        DriveBox.SelectedIndex = _drives.Count > 0 ? 0 : -1;
+    }
+
+    /// <summary>
+    /// Liest Belegung und freien Platz der Laufwerke neu - nach Loeschen, Aufraeumen und Scan.
+    /// Gewaehlte Ordner bleiben in der Liste, die Auswahl bleibt stehen.
+    /// </summary>
+    private void RefreshDrives()
+    {
+        var selected = (DriveBox.SelectedItem as DriveItem)?.Root;
+        var drives = ReadDrives();
+        var folders = _drives.Where(i => !drives.Any(d => string.Equals(d.Root, i.Root, StringComparison.OrdinalIgnoreCase))
+                                         && Path.GetPathRoot(i.Root) != i.Root);
+        _drives = [.. drives, .. folders];
+        DriveBox.ItemsSource = _drives;
+        DriveBox.SelectedItem = _drives.FirstOrDefault(i => string.Equals(i.Root, selected, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static List<DriveItem> ReadDrives()
     {
         var items = new List<DriveItem>();
         foreach (var d in DriveInfo.GetDrives())
@@ -131,9 +154,7 @@ public partial class MainWindow : Window
             }
             catch (IOException) { /* Laufwerk verschwunden */ }
         }
-        _drives = items;
-        DriveBox.ItemsSource = _drives;
-        DriveBox.SelectedIndex = items.Count > 0 ? 0 : -1;
+        return items;
     }
 
     private static string DriveTypeName(DriveType t) => t switch
@@ -305,30 +326,26 @@ public partial class MainWindow : Window
 
         if (node.Parent is null)
         {
-            MessageBox.Show(this, "Den gescannten Ordner selbst löscht DiskTree nicht – bitte einen Eintrag darin wählen.",
-                            "Löschen", MessageBoxButton.OK, MessageBoxImage.Information);
+            ThemedDialog.Show(this, "Nicht löschbar", "Den gescannten Ordner selbst löscht DiskTree nicht – bitte einen Eintrag darin wählen.");
             return;
         }
         if (Deleter.Refusal(path) is { } why)
         {
-            MessageBox.Show(this, why + "\n\n" + path, "Löschen nicht möglich", MessageBoxButton.OK, MessageBoxImage.Stop);
+            ThemedDialog.Show(this, "Löschen nicht möglich", why, path, DialogTone.Warning);
             return;
         }
 
         var what = node.IsDirectory
-            ? $"den Ordner „{node.Name}“ mit {Fmt.Count(node.FileCount)} Dateien und {Fmt.Count(node.FolderCount)} Unterordnern ({Fmt.Size(node.Size)})"
-            : $"die Datei „{node.Name}“ ({Fmt.Size(node.Size)})";
-        if (node.IsLink) what = $"die Verknüpfung „{node.Name}“ (nur der Link, nicht sein Ziel)";
-        var question = permanent
-            ? $"{Capitalize(what)} endgültig löschen?\n\nDas lässt sich nicht rückgängig machen."
-            : $"{Capitalize(what)} in den Papierkorb verschieben?";
+            ? $"Ordner mit {Fmt.Count(node.FileCount)} Dateien und {Fmt.Count(node.FolderCount)} Unterordnern, {Fmt.Size(node.Size)}."
+            : $"Datei, {Fmt.Size(node.Size)}.";
+        if (node.IsLink) what = "Verknüpfung – gelöscht wird nur der Link, nicht sein Ziel.";
+        var message = what + (permanent ? " Das lässt sich nicht rückgängig machen." : " Wiederherstellen geht über den Papierkorb.");
         if (Deleter.IsSystemArea(path))
-            question += "\n\nAchtung: Das liegt in einem System- oder Programmordner. Programme oder Windows können danach Fehler zeigen.";
-        question += "\n\n" + path;
+            message += "\n\nAchtung: Das liegt in einem System- oder Programmordner. Programme oder Windows können danach Fehler zeigen.";
 
-        var icon = permanent || Deleter.IsSystemArea(path) ? MessageBoxImage.Warning : MessageBoxImage.Question;
-        if (MessageBox.Show(this, question, permanent ? "Endgültig löschen" : "In den Papierkorb",
-                            MessageBoxButton.YesNo, icon, MessageBoxResult.No) != MessageBoxResult.Yes)
+        var title = permanent ? $"„{node.Name}“ endgültig löschen?" : $"„{node.Name}“ in den Papierkorb?";
+        var tone = permanent ? DialogTone.Danger : Deleter.IsSystemArea(path) ? DialogTone.Warning : DialogTone.Question;
+        if (!ThemedDialog.Confirm(this, title, message, path, permanent ? "Endgültig löschen" : "In den Papierkorb", "Abbrechen", tone))
             return;
 
         var expanded = CollectExpanded();
@@ -337,14 +354,16 @@ public partial class MainWindow : Window
         if (permanent)
         {
             SetStatus("", "Lösche " + path + " …");
-            BusyBar.Visibility = Visibility.Visible;
+            var progress = new DeleteProgress { Stage = node.Name };
             try
             {
-                var r = await Task.Run(() => Deleter.DeletePermanently(path, CancellationToken.None));
-                skipped = r.Skipped;
+                var r = ProgressDialog.Run(this, "Lösche", node.Size, progress,
+                    ct => Deleter.DeletePermanently(path, ct, progress),
+                    canceledResult: new Deleter.Result(progress.Bytes, progress.Files, progress.SkippedFiles, "abgebrochen"));
+                skipped = Math.Max(r.Skipped, progress.SkippedFiles);
                 error = r.FirstError;
             }
-            finally { BusyBar.Visibility = Visibility.Collapsed; }
+            catch (InvalidOperationException ex) { error = ex.Message; }
         }
         else
         {
@@ -472,6 +491,7 @@ public partial class MainWindow : Window
 
     private void ShowDriveUsage(string path, Node root)
     {
+        RefreshDrives();
         try
         {
             var d = new DriveInfo(Path.GetPathRoot(path)!);

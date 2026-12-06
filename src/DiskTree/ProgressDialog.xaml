@@ -1,0 +1,49 @@
+<Window x:Class="DiskTree.ProgressDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="Height" Width="560" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <!-- Fortschritt beim Loeschen und Aufraeumen -->
+    <Border Style="{StaticResource DialogCard}">
+        <DockPanel>
+            <Border DockPanel.Dock="Bottom" Style="{StaticResource DialogFooter}">
+                <DockPanel>
+                    <Button x:Name="CancelButton" DockPanel.Dock="Right" MinWidth="110" Content="Abbrechen" Click="Cancel_Click" IsCancel="True"/>
+                    <TextBlock x:Name="ElapsedText" VerticalAlignment="Center" FontSize="12"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                </DockPanel>
+            </Border>
+
+            <StackPanel Margin="24,22,24,22" MouseLeftButtonDown="Drag">
+                <DockPanel>
+                    <Grid Width="44" Height="44" Margin="0,0,16,0" DockPanel.Dock="Left">
+                        <Ellipse Fill="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.16"/>
+                        <TextBlock x:Name="Glyph" Text="&#xEA99;" Style="{StaticResource DlgGlyph}" FontSize="22" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <RotateTransform x:Name="Wiggle"/>
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+                        <TextBlock x:Name="StageText" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel Margin="0,20,0,6">
+                    <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                    <TextBlock x:Name="AmountText" Typography.NumeralAlignment="Tabular"/>
+                </DockPanel>
+                <ProgressBar x:Name="Bar" Height="8" Minimum="0" Maximum="1"/>
+                <TextBlock x:Name="CountText" Margin="0,8,0,0" FontSize="12" Typography.NumeralAlignment="Tabular"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <TextBlock x:Name="CurrentText" Margin="0,2,0,0" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>
