@@ -12,7 +12,10 @@ try {
     $setup = Join-Path $dir 'DiskTree-Setup.exe'
     Write-Host 'DiskTree: lade Setup ...'
     Invoke-WebRequest "$base/DiskTree-Setup.exe" -OutFile $setup -UseBasicParsing
-    $sums = (Invoke-WebRequest "$base/SHA256SUMS.txt" -UseBasicParsing).Content
+    # Als Datei laden: GitHub liefert sie als Binaerdatei, PowerShell 5.1 gaebe sonst Bytes statt Text
+    $sumsFile = Join-Path $dir 'SHA256SUMS.txt'
+    Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile $sumsFile -UseBasicParsing
+    $sums = [IO.File]::ReadAllText($sumsFile)
     $expected = ($sums -split "`n" | Where-Object { $_ -match '\s\*?DiskTree-Setup\.exe\s*$' } | Select-Object -First 1) -replace '\s.*$', ''
     $actual = (Get-FileHash $setup -Algorithm SHA256).Hash
     if (-not $expected -or $actual -ne $expected.Trim().ToUpperInvariant()) {
