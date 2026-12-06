@@ -4,3 +4,5 @@ artifacts/
 .vs/
 *.user
 *.wixpdb
+# npm-Paket: bin/ ist dort Quellcode, kein Build-Ausgang
+!npm/bin/
