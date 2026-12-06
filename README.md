@@ -27,7 +27,20 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
   Brave (Stable, Beta, Nightly), Vivaldi, Opera, Opera GX, Opera Air, Arc, Yandex, Thorium, Avast,
   AVG, Epic, Comodo Dragon, Cốc Cốc, Cent; Gecko-Familie – Firefox, Waterfox, LibreWolf, Floorp,
   Zen, Mullvad, Pale Moon, SeaMonkey.
-- Eigene Dialoge und Fenster im Stil der App statt der Windows-Standardfenster.
+- **WSL**: zeigt je Distribution die virtuelle Festplatte (ext4.vhdx), ob Sparse an ist und – wenn die
+  Distribution läuft – wie viel Komprimieren geschätzt freigibt (belegt unter Windows minus belegt in Linux).
+  Sparse ein- und ausschalten und Komprimieren über `wsl --manage`; die Distribution wird dafür angehalten.
+  Ältere WSL-Versionen ohne `--compact` komprimieren als Administrator über diskpart.
+- (i) mit Erklärung bei NuGet-, npm- und pip-Cache und bei WSL: was ist das, was passiert beim Löschen, Risiken.
+- Fenster im Stil von Outlook (neu): eigene Titelleiste mit Laufwerkswahl in der Mitte, Befehlsleiste,
+  abgesetzte Inhaltsfläche, eigene Dialoge statt der Windows-Standardfenster.
+- **Info**-Fenster mit Version, Hersteller, Lizenz und allen Komponenten Dritter.
+
+## Lizenz
+
+DiskTree steht unter der [MIT-Lizenz](LICENSE). Komponenten Dritter und ihre Lizenzen (WiX Toolset: MS-RL,
+.NET/WPF: MIT) stehen in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt); beide Dateien liegen auch im
+Installationsordner und sind im Programm unter „Info“ lesbar.
 
 Junctions und symbolische Links werden angezeigt, aber nicht verfolgt – sonst zählte ihr Inhalt doppelt.
 
@@ -46,7 +59,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.2.0
+.\build-msi.ps1 -Version 1.3.0
 ```
 
 Ergebnis: `artifacts\DiskTree-Setup-<Version>.exe` und `artifacts\DiskTree-<Version>-x64.msi`.
