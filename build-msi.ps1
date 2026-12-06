@@ -32,3 +32,32 @@ $setup = Join-Path $root "artifacts\DiskTree-Setup-$Version.exe"
 if (-not (Test-Path $setup)) { throw "Setup fehlt: $setup" }
 
 Get-Item $setup, $msi | Select-Object FullName, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 2) } }
+
+# ---------- Release-Dateien: fester Name fuer "latest", Pruefsummen, npm-Paket ----------
+$art = Join-Path $root 'artifacts'
+$stable = Join-Path $art 'DiskTree-Setup.exe'
+Copy-Item $setup $stable -Force
+
+$npmStage = Join-Path $art 'npm'
+Remove-Item $npmStage -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $root 'npm') $npmStage -Recurse
+New-Item -ItemType Directory -Path (Join-Path $npmStage 'setup') -Force | Out-Null
+Copy-Item $setup (Join-Path $npmStage 'setup\DiskTree-Setup.exe')
+(Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content (Join-Path $npmStage 'setup\SHA256') -Encoding ascii -NoNewline
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $npmStage 'LICENSE')
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $npmStage
+Push-Location $npmStage
+try {
+    & npm pkg set "version=$Version" | Out-Null
+    $tgzName = (& npm pack --pack-destination $art --silent | Select-Object -Last 1).Trim()
+    if ($LASTEXITCODE) { throw "npm pack fehlgeschlagen ($LASTEXITCODE)" }
+}
+finally { Pop-Location }
+$tgz = Join-Path $art $tgzName
+
+# SHA256SUMS.txt im Format von sha256sum ("<hash> *<datei>") - liest install.ps1
+$files = @($stable, $setup, $msi, $tgz)
+($files | ForEach-Object { '{0} *{1}' -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path $_ -Leaf) }) -join "`n" |
+    Set-Content (Join-Path $art 'SHA256SUMS.txt') -Encoding ascii
+
+Get-Item $files | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 2) } }

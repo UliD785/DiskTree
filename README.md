@@ -49,6 +49,38 @@ Junctions und symbolische Links werden angezeigt, aber nicht verfolgt – sonst 
 
 ## Installieren
 
+Drei Wege, alle installieren dasselbe Setup aus dem [neuesten Release](https://github.com/UliD785/DiskTree/releases/latest).
+Windows 10/11, x64.
+
+**PowerShell** – lädt das Setup, prüft die SHA-256-Prüfsumme und installiert ohne Rückfragen:
+
+```powershell
+irm https://raw.githubusercontent.com/UliD785/DiskTree/main/install.ps1 | iex
+```
+
+**curl** (Eingabeaufforderung `cmd`; `curl.exe` gehört zu Windows 10/11):
+
+```bat
+curl -fsSLo "%TEMP%\DiskTree-Setup.exe" https://github.com/UliD785/DiskTree/releases/latest/download/DiskTree-Setup.exe && "%TEMP%\DiskTree-Setup.exe" /passive
+```
+
+Prüfsummen aller Dateien stehen im Release in `SHA256SUMS.txt`.
+
+**npm** – Paket [`disktree-win`](https://www.npmjs.com/package/disktree-win), bringt das Setup der
+gleichen Version mit, prüft es und startet DiskTree danach:
+
+```powershell
+npx disktree-win
+```
+
+Oder als Befehl dauerhaft: `npm install -g disktree-win`, dann `disktree` (`--install` nur installieren,
+`--force` Setup erneut ausführen). Das Paket führt bei `npm install` nichts aus.
+
+Das Setup ist nicht signiert; Windows SmartScreen kann deshalb beim ersten Start warnen
+(„Weitere Informationen“ › „Trotzdem ausführen“). Deinstallieren über Einstellungen › Apps.
+
+### Setup von Hand
+
 Am einfachsten mit **`DiskTree-Setup-<Version>.exe`**: Fehlt die .NET 10 Desktop Runtime (x64),
 lädt das Setup sie bei Microsoft und installiert sie mit (dafür fragt Windows nach Adminrechten).
 Danach installiert es DiskTree.
@@ -65,7 +97,9 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 .\build-msi.ps1 -Version 1.4.0
 ```
 
-Ergebnis: `artifacts\DiskTree-Setup-<Version>.exe` und `artifacts\DiskTree-<Version>-x64.msi`.
+Ergebnis in `artifacts\`: `DiskTree-Setup-<Version>.exe`, `DiskTree-<Version>-x64.msi`, dazu für das Release
+`DiskTree-Setup.exe` (fester Name für „latest“), `disktree-win-<Version>.tgz` (npm-Paket aus `npm\`) und
+`SHA256SUMS.txt`. Veröffentlichen auf npm: `npm publish artifacts\disktree-win-<Version>.tgz`.
 Die Runtime-Version für das Setup steht in `bundle\Bundle.wxs`. Zum Entwickeln genügt
 `dotnet run --project src\DiskTree`.
 
@@ -86,4 +120,6 @@ dotnet run --project tools\IconGen -- src\DiskTree\Assets
 | `installer` | WiX-Projekt für das MSI |
 | `bundle` | WiX-Bundle für das Setup mit .NET-Runtime |
 | `tools/IconGen` | erzeugt `DiskTree.ico` und `DiskTree.png` |
-| `build-msi.ps1` | veröffentlicht die App und baut das MSI |
+| `build-msi.ps1` | veröffentlicht die App und baut MSI, Setup und npm-Paket |
+| `install.ps1` | Installation per `irm … \| iex` aus dem neuesten Release |
+| `npm` | npm-Paket `disktree-win` (Setup und Version setzt `build-msi.ps1`) |

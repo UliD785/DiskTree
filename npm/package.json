@@ -1,0 +1,14 @@
+{
+  "name": "disktree-win",
+  "version": "0.0.0",
+  "description": "DiskTree for Windows - disk usage as a tree (like TreeSize), with cleanup. Installs and starts the Windows app.",
+  "keywords": ["disk", "disk-usage", "treesize", "cleanup", "windows", "wpf"],
+  "homepage": "https://github.com/UliD785/DiskTree",
+  "repository": { "type": "git", "url": "git+https://github.com/UliD785/DiskTree.git", "directory": "npm" },
+  "license": "MIT",
+  "author": "UliD785",
+  "bin": { "disktree": "bin/disktree.js" },
+  "files": ["bin/", "setup/", "LICENSE", "THIRD-PARTY-NOTICES.txt", "README.md"],
+  "os": ["win32"],
+  "engines": { "node": ">=18" }
+}
