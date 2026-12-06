@@ -101,7 +101,7 @@ public sealed class NodeViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public sealed record FileRow(ImageSource? Icon, string Name, string SizeText, string AllocatedText, string Folder, string Modified, string FullPath);
+public sealed record FileRow(ImageSource? Icon, string Name, string SizeText, string AllocatedText, string Folder, string Modified, string FullPath, Node Node);
 
 public sealed record ExtensionRow(ImageSource? Icon, string Extension, string TypeName, string SizeText, string AllocatedText,
                                   string CountText, string PercentText, double BarFill, bool ByAllocated);

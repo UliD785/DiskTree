@@ -35,6 +35,8 @@ public partial class MainWindow : Window
         {
             // Aufruf mit Pfad: DiskTree.exe "D:\Daten" scannt sofort.
             var args = Environment.GetCommandLineArgs();
+            // Neustart mit Adminrechten aus dem Aufraeum-Fenster
+            if (args.Length > 1 && args[1] == "--cleanup") { OpenCleanup(); return; }
             if (args.Length > 1 && Directory.Exists(args[1]))
             {
                 SelectPath(args[1]);
@@ -85,6 +87,28 @@ public partial class MainWindow : Window
             return File.Exists(f) ? File.ReadAllText(f).Trim() : "System";
         }
         catch (Exception) { return "System"; }
+    }
+
+    // ---------- Aufraeumen ----------
+
+    private void Cleanup_Click(object sender, RoutedEventArgs e) => OpenCleanup();
+
+    private void OpenCleanup()
+    {
+        string? scanAfter = null;
+        var w = new CleanupWindow(path => scanAfter = path) { Owner = this };
+        w.ShowDialog();
+
+        if (w.FreedBytes > 0)
+        {
+            SetStatus("", $"Aufgeräumt: {Fmt.Size(w.FreedBytes)} freigegeben. Neu scannen zeigt den aktuellen Stand im Baum.");
+            if (_root is not null) ShowDriveUsage(_root.FullPath, _root);
+        }
+        if (scanAfter is not null && _cts is null)
+        {
+            SelectPath(scanAfter);
+            _ = StartScan(scanAfter);
+        }
     }
 
     // ---------- Laufwerke ----------
@@ -185,7 +209,12 @@ public partial class MainWindow : Window
     private async void RescanSelected_Click(object sender, RoutedEventArgs e)
     {
         if (_cts is not null || Tree.SelectedItem is not NodeViewModel vm || !vm.IsDirectory) return;
-        var old = vm.Node;
+        await RescanNode(vm.Node, "Neu gescannt: ");
+    }
+
+    /// <summary>Scannt einen Ordner neu und setzt ihn in den bestehenden Baum ein.</summary>
+    private async Task RescanNode(Node old, string statusPrefix)
+    {
         if (old.Parent is null) { await StartScan(old.FullPath); return; }
 
         var expanded = CollectExpanded();
@@ -202,20 +231,12 @@ public partial class MainWindow : Window
             // Neuen Knoten einsetzen und die Summen der Vorfahren nachziehen.
             var parent = old.Parent!;
             parent.Children![parent.Children.IndexOf(old)] = fresh;
-            long dSize = fresh.Size - old.Size, dAlloc = fresh.Allocated - old.Allocated,
-                 dFiles = fresh.FileCount - old.FileCount, dFolders = fresh.FolderCount - old.FolderCount;
-            for (var p = parent; p is not null; p = p.Parent)
-            {
-                p.Size += dSize;
-                p.Allocated += dAlloc;
-                p.FileCount += dFiles;
-                p.FolderCount += dFolders;
-                p.Children!.Sort((a, b) => b.Size.CompareTo(a.Size));
-            }
+            ApplyDelta(parent, fresh.Size - old.Size, fresh.Allocated - old.Allocated,
+                       fresh.FileCount - old.FileCount, fresh.FolderCount - old.FolderCount);
 
             ShowTree(expanded, path);
             ShowDriveUsage(_root!.FullPath, _root);
-            SetStatus("\uE73E", Summary(scanner, "Neu gescannt: " + path));
+            SetStatus("\uE73E", Summary(scanner, statusPrefix + path));
         }
         catch (OperationCanceledException) { SetStatus("\uE711", "Abgebrochen."); }
         catch (Exception ex) { SetStatus("\uE783", "Fehler: " + ex.Message); }
@@ -226,6 +247,139 @@ public partial class MainWindow : Window
             _cts = null;
         }
     }
+
+    /// <summary>Traegt eine Aenderung in alle Vorfahren ein und sortiert dort neu.</summary>
+    private static void ApplyDelta(Node from, long dSize, long dAlloc, long dFiles, long dFolders)
+    {
+        for (var p = from; p is not null; p = p.Parent)
+        {
+            p.Size += dSize;
+            p.Allocated += dAlloc;
+            p.FileCount += dFiles;
+            p.FolderCount += dFolders;
+            p.Children!.Sort((a, b) => b.Size.CompareTo(a.Size));
+        }
+    }
+
+    // ---------- Loeschen ----------
+
+    private void DeleteSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (Tree.SelectedItem is NodeViewModel vm) _ = DeleteNode(vm.Node, permanent: false);
+    }
+
+    private void DeleteSelectedPermanently_Click(object sender, RoutedEventArgs e)
+    {
+        if (Tree.SelectedItem is NodeViewModel vm) _ = DeleteNode(vm.Node, permanent: true);
+    }
+
+    private void FileDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (FilesList.SelectedItem is FileRow row) _ = DeleteNode(row.Node, permanent: false);
+    }
+
+    private void FileDeletePermanently_Click(object sender, RoutedEventArgs e)
+    {
+        if (FilesList.SelectedItem is FileRow row) _ = DeleteNode(row.Node, permanent: true);
+    }
+
+    // Entf = Papierkorb, Umschalt+Entf = endgueltig - wie im Explorer
+    private void Tree_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete || Tree.SelectedItem is not NodeViewModel vm) return;
+        e.Handled = true;
+        _ = DeleteNode(vm.Node, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+    }
+
+    private void FilesList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete || FilesList.SelectedItem is not FileRow row) return;
+        e.Handled = true;
+        _ = DeleteNode(row.Node, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+    }
+
+    private async Task DeleteNode(Node node, bool permanent)
+    {
+        if (_cts is not null) return;   // waehrend eines Scans nicht
+        var path = node.FullPath;
+
+        if (node.Parent is null)
+        {
+            MessageBox.Show(this, "Den gescannten Ordner selbst löscht DiskTree nicht – bitte einen Eintrag darin wählen.",
+                            "Löschen", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (Deleter.Refusal(path) is { } why)
+        {
+            MessageBox.Show(this, why + "\n\n" + path, "Löschen nicht möglich", MessageBoxButton.OK, MessageBoxImage.Stop);
+            return;
+        }
+
+        var what = node.IsDirectory
+            ? $"den Ordner „{node.Name}“ mit {Fmt.Count(node.FileCount)} Dateien und {Fmt.Count(node.FolderCount)} Unterordnern ({Fmt.Size(node.Size)})"
+            : $"die Datei „{node.Name}“ ({Fmt.Size(node.Size)})";
+        if (node.IsLink) what = $"die Verknüpfung „{node.Name}“ (nur der Link, nicht sein Ziel)";
+        var question = permanent
+            ? $"{Capitalize(what)} endgültig löschen?\n\nDas lässt sich nicht rückgängig machen."
+            : $"{Capitalize(what)} in den Papierkorb verschieben?";
+        if (Deleter.IsSystemArea(path))
+            question += "\n\nAchtung: Das liegt in einem System- oder Programmordner. Programme oder Windows können danach Fehler zeigen.";
+        question += "\n\n" + path;
+
+        var icon = permanent || Deleter.IsSystemArea(path) ? MessageBoxImage.Warning : MessageBoxImage.Question;
+        if (MessageBox.Show(this, question, permanent ? "Endgültig löschen" : "In den Papierkorb",
+                            MessageBoxButton.YesNo, icon, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        var expanded = CollectExpanded();
+        string? error = null;
+        long skipped = 0;
+        if (permanent)
+        {
+            SetStatus("", "Lösche " + path + " …");
+            BusyBar.Visibility = Visibility.Visible;
+            try
+            {
+                var r = await Task.Run(() => Deleter.DeletePermanently(path, CancellationToken.None));
+                skipped = r.Skipped;
+                error = r.FirstError;
+            }
+            finally { BusyBar.Visibility = Visibility.Collapsed; }
+        }
+        else
+        {
+            // Auf dem UI-Thread: Windows zeigt dabei seinen eigenen Fortschritt und seine Rueckfragen.
+            var owner = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            var (ok, aborted, err) = Deleter.ToRecycleBin(path, owner);
+            if (aborted) error = "abgebrochen";
+            else if (!ok) error = err;
+        }
+
+        var gone = !File.Exists(path) && !Directory.Exists(path);
+        if (gone)
+        {
+            var parent = node.Parent!;
+            parent.Children!.Remove(node);
+            ApplyDelta(parent, -node.Size, -node.Allocated,
+                       node.IsDirectory ? -node.FileCount : -1,
+                       node.IsDirectory ? -(node.FolderCount + 1) : 0);
+            ShowTree(expanded, parent.FullPath);
+            ShowDriveUsage(_root!.FullPath, _root);
+            SetStatus("", (permanent ? "Gelöscht: " : "In den Papierkorb: ") + $"{path} ({Fmt.Size(node.Size)})");
+        }
+        else if (node.IsDirectory)
+        {
+            // Teilweise geloescht (gesperrte Dateien) - den Rest neu einlesen
+            await RescanNode(node, "Nicht alles gelöscht, neu eingelesen: ");
+            SetStatus("", $"Nicht alles gelöscht ({Fmt.Count(skipped)} Dateien in Verwendung oder ohne Recht): {error ?? path}");
+        }
+        else
+        {
+            SetStatus("", "Nicht gelöscht: " + (error ?? path));
+        }
+    }
+
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];
 
     // ---------- Umschalten Groesse / Belegt ----------
 
@@ -369,7 +523,7 @@ public partial class MainWindow : Window
         // Symbole und Typnamen auf dem UI-Thread holen (Shell-Aufrufe brauchen STA).
         FilesList.ItemsSource = files.Select(f => new FileRow(
             ShellIcons.ForFile(f.Name), f.Name, Fmt.Size(f.Size), Fmt.Size(f.Allocated),
-            f.Parent?.FullPath ?? "", f.Modified.ToString("dd.MM.yyyy HH:mm"), f.FullPath)).ToList();
+            f.Parent?.FullPath ?? "", f.Modified.ToString("dd.MM.yyyy HH:mm"), f.FullPath, f)).ToList();
         ExtList.ItemsSource = exts.Select(x => new ExtensionRow(
             ShellIcons.ForFile("x" + (x.Extension == "(ohne)" ? "" : x.Extension)), x.Extension, ShellIcons.TypeNameOf(x.Extension),
             Fmt.Size(x.Size), Fmt.Size(x.Allocated), Fmt.Count(x.Count), Fmt.Percent(x.Share),

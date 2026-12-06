@@ -12,15 +12,26 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
 - Paralleler Scan über alle Ebenen (C:\ mit rund 1 Mio. Dateien in etwa 10–12 s)
 - Fluent-Design mit Hell, Dunkel oder wie Windows; Symbole aus dem Explorer
 - Kontextmenü: im Explorer zeigen, Pfad kopieren, Ordner neu scannen
+- **Löschen** im Kontextmenü von Baum und Dateiliste: in den Papierkorb (`Entf`) oder endgültig
+  (`Umschalt+Entf`), Ordner samt Inhalt, immer mit Rückfrage. Laufwerkswurzeln, Windows,
+  Programme, Benutzer und das eigene Profil lassen sich nicht löschen; Verknüpfungen (Junctions)
+  werden nur als Link entfernt, nie ihr Ziel.
+- **Aufräumen**: Empfehlungen mit Größe – Temp-Dateien (älter als ein Tag), Papierkorb,
+  Fehlerberichte, Absturzabbilder, Miniaturansichten, Shader-Caches, Windows-Update-Downloads,
+  Browser-Caches (Chrome, Edge, Brave, Vivaldi, Opera, Firefox – nur wenn der Browser geschlossen ist),
+  Entwickler-Caches (NuGet, npm, Yarn, pip, Gradle) und Hinweise zu Downloads, hiberfil.sys und Windows.old.
+  Gelöscht wird nur, was angehakt ist; Dateien in Verwendung bleiben stehen.
 
 Junctions und symbolische Links werden angezeigt, aber nicht verfolgt – sonst zählte ihr Inhalt doppelt.
 
 ## Installieren
 
-`DiskTree-<Version>-x64.msi` installiert je Benutzer nach `%LOCALAPPDATA%\Programs\DiskTree`
-und legt einen Eintrag im Startmenü an. Adminrechte sind nicht nötig.
+Am einfachsten mit **`DiskTree-Setup-<Version>.exe`**: Fehlt die .NET 10 Desktop Runtime (x64),
+lädt das Setup sie bei Microsoft und installiert sie mit (dafür fragt Windows nach Adminrechten).
+Danach installiert es DiskTree.
 
-Voraussetzung: [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
+`DiskTree-<Version>-x64.msi` allein installiert je Benutzer nach `%LOCALAPPDATA%\Programs\DiskTree`
+und legt einen Eintrag im Startmenü an, ohne Adminrechte. Ohne .NET 10 bricht es mit einem Hinweis ab.
 
 ## Bauen
 
@@ -31,7 +42,8 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 .\build-msi.ps1 -Version 1.1.0
 ```
 
-Ergebnis: `artifacts\DiskTree-<Version>-x64.msi`. Zum Entwickeln genügt
+Ergebnis: `artifacts\DiskTree-Setup-<Version>.exe` und `artifacts\DiskTree-<Version>-x64.msi`.
+Die Runtime-Version für das Setup steht in `bundle\Bundle.wxs`. Zum Entwickeln genügt
 `dotnet run --project src\DiskTree`.
 
 ## Symbol
@@ -48,5 +60,6 @@ dotnet run --project tools\IconGen -- src\DiskTree\Assets
 |---|---|
 | `src/DiskTree` | WPF-App (.NET 10) |
 | `installer` | WiX-Projekt für das MSI |
+| `bundle` | WiX-Bundle für das Setup mit .NET-Runtime |
 | `tools/IconGen` | erzeugt `DiskTree.ico` und `DiskTree.png` |
 | `build-msi.ps1` | veröffentlicht die App und baut das MSI |

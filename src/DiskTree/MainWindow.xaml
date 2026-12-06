@@ -96,6 +96,13 @@
                         </RadioButton>
                     </StackPanel>
                 </Border>
+                <Button x:Name="CleanupButton" Click="Cleanup_Click" Margin="10,0,0,0"
+                        ToolTip="Empfehlungen: Temp-Dateien, Browser-Caches, Papierkorb und mehr">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xEA99;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Aufräumen"/>
+                    </StackPanel>
+                </Button>
                 <Button x:Name="ThemeButton" Click="Theme_Click" Margin="10,0,0,0" Padding="8,6" ToolTip="Darstellung: System">
                     <TextBlock x:Name="ThemeGlyph" Text="&#xE790;" Style="{StaticResource Glyph}"/>
                 </Button>
@@ -212,7 +219,8 @@
                                   VirtualizingPanel.VirtualizationMode="Recycling"
                                   SelectedItemChanged="Tree_SelectedItemChanged"
                                   MouseDoubleClick="Tree_MouseDoubleClick"
-                                  PreviewMouseRightButtonDown="Tree_PreviewMouseRightButtonDown">
+                                  PreviewMouseRightButtonDown="Tree_PreviewMouseRightButtonDown"
+                                  KeyDown="Tree_KeyDown">
                             <TreeView.ItemContainerStyle>
                                 <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
@@ -230,6 +238,13 @@
                                     <Separator/>
                                     <MenuItem Header="Diesen Ordner neu scannen" Click="RescanSelected_Click">
                                         <MenuItem.Icon><TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="In den Papierkorb" InputGestureText="Entf" Click="DeleteSelected_Click">
+                                        <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Endgültig löschen …" InputGestureText="Umschalt+Entf" Click="DeleteSelectedPermanently_Click">
+                                        <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/></MenuItem.Icon>
                                     </MenuItem>
                                 </ContextMenu>
                             </TreeView.ContextMenu>
@@ -329,7 +344,8 @@
                                 </StackPanel>
                             </TabItem.Header>
                             <ListView x:Name="FilesList" BorderThickness="0" Background="Transparent"
-                                      MouseDoubleClick="FilesList_MouseDoubleClick" VirtualizingPanel.IsVirtualizing="True">
+                                      MouseDoubleClick="FilesList_MouseDoubleClick" KeyDown="FilesList_KeyDown"
+                                      VirtualizingPanel.IsVirtualizing="True">
                                 <ListView.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Im Explorer zeigen" Click="FileShowInExplorer_Click">
@@ -337,6 +353,13 @@
                                         </MenuItem>
                                         <MenuItem Header="Pfad kopieren" Click="FileCopyPath_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        <Separator/>
+                                        <MenuItem Header="In den Papierkorb" InputGestureText="Entf" Click="FileDelete_Click">
+                                            <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="Endgültig löschen …" InputGestureText="Umschalt+Entf" Click="FileDeletePermanently_Click">
+                                            <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/></MenuItem.Icon>
                                         </MenuItem>
                                     </ContextMenu>
                                 </ListView.ContextMenu>
