@@ -133,6 +133,28 @@ internal static class StringsEn
         ["Settings.LanguageSystem"] = "Use Windows setting ({0})",
         ["Settings.About"] = "About DiskTree",
 
+        // ---------- Updates ----------
+        ["Settings.AutoUpdate"] = "Check for updates automatically",
+        ["Settings.CheckNow"] = "Check for updates now",
+        ["Update.Available"] = "DiskTree {0} is available – you have {1}.",
+        ["Update.Install"] = "Install",
+        ["Update.Notes"] = "What's new",
+        ["Update.Skip"] = "Skip this version",
+        ["Update.Later"] = "Later",
+        ["Update.ConfirmTitle"] = "Install DiskTree {0}?",
+        ["Update.ConfirmText"] = "DiskTree downloads the setup from GitHub, verifies its checksum, closes, installs the update and then restarts. If the required .NET runtime is missing, Windows will ask for administrator rights.",
+        ["Update.ConfirmButton"] = "Install and restart",
+        ["Update.Downloading"] = "Downloading update",
+        ["Update.DownloadingStage"] = "Downloading and verifying DiskTree {0} …",
+        ["Update.ChecksumMissing"] = "The release has no checksum for the setup. The update was not installed.",
+        ["Update.ChecksumFailed"] = "The checksum of the downloaded setup does not match. The update was not installed.",
+        ["Update.Failed"] = "Update failed",
+        ["Update.UpToDate"] = "DiskTree is up to date",
+        ["Update.UpToDateText"] = "You have the latest version ({0}).",
+        ["Update.CheckFailed"] = "Update check failed",
+        ["Update.CheckFailedText"] = "GitHub could not be reached or did not send a valid response.",
+
+
         // ---------- Info ----------
         ["About.WindowTitle"] = "About – DiskTree",
         ["About.TitleSuffix"] = "  ·  About",

@@ -133,6 +133,28 @@ internal static class StringsFr
         ["Settings.LanguageSystem"] = "Comme Windows ({0})",
         ["Settings.About"] = "À propos de DiskTree",
 
+        // ---------- Updates ----------
+        ["Settings.AutoUpdate"] = "Rechercher automatiquement les mises à jour",
+        ["Settings.CheckNow"] = "Rechercher les mises à jour maintenant",
+        ["Update.Available"] = "DiskTree {0} est disponible – version installée : {1}.",
+        ["Update.Install"] = "Installer",
+        ["Update.Notes"] = "Nouveautés",
+        ["Update.Skip"] = "Ignorer cette version",
+        ["Update.Later"] = "Plus tard",
+        ["Update.ConfirmTitle"] = "Installer DiskTree {0} ?",
+        ["Update.ConfirmText"] = "DiskTree télécharge le programme d'installation depuis GitHub, vérifie sa somme de contrôle, se ferme, installe la mise à jour puis redémarre. Si le runtime .NET requis est absent, Windows demandera des droits d'administrateur.",
+        ["Update.ConfirmButton"] = "Installer et redémarrer",
+        ["Update.Downloading"] = "Téléchargement de la mise à jour",
+        ["Update.DownloadingStage"] = "Téléchargement et vérification de DiskTree {0} …",
+        ["Update.ChecksumMissing"] = "La version publiée ne contient pas de somme de contrôle pour le programme d'installation. La mise à jour n'a pas été installée.",
+        ["Update.ChecksumFailed"] = "La somme de contrôle du programme d'installation téléchargé ne correspond pas. La mise à jour n'a pas été installée.",
+        ["Update.Failed"] = "Échec de la mise à jour",
+        ["Update.UpToDate"] = "DiskTree est à jour",
+        ["Update.UpToDateText"] = "Vous disposez de la dernière version ({0}).",
+        ["Update.CheckFailed"] = "Échec de la recherche de mises à jour",
+        ["Update.CheckFailedText"] = "GitHub est injoignable ou n'a pas renvoyé de réponse valide.",
+
+
         // ---------- Info ----------
         ["About.WindowTitle"] = "À propos – DiskTree",
         ["About.TitleSuffix"] = "  ·  À propos",

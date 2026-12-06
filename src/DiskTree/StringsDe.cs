@@ -133,6 +133,28 @@ internal static class StringsDe
         ["Settings.LanguageSystem"] = "Wie Windows ({0})",
         ["Settings.About"] = "Info zu DiskTree",
 
+        // ---------- Updates ----------
+        ["Settings.AutoUpdate"] = "Automatisch nach Updates suchen",
+        ["Settings.CheckNow"] = "Jetzt nach Updates suchen",
+        ["Update.Available"] = "DiskTree {0} ist verfügbar – installiert ist {1}.",
+        ["Update.Install"] = "Installieren",
+        ["Update.Notes"] = "Neuerungen",
+        ["Update.Skip"] = "Diese Version überspringen",
+        ["Update.Later"] = "Später",
+        ["Update.ConfirmTitle"] = "DiskTree {0} installieren?",
+        ["Update.ConfirmText"] = "DiskTree lädt das Setup von GitHub, prüft seine Prüfsumme, beendet sich, installiert das Update und startet danach neu. Fehlt die passende .NET-Laufzeit, fragt Windows nach Administratorrechten.",
+        ["Update.ConfirmButton"] = "Installieren und neu starten",
+        ["Update.Downloading"] = "Update wird geladen",
+        ["Update.DownloadingStage"] = "DiskTree {0} wird geladen und geprüft …",
+        ["Update.ChecksumMissing"] = "Im Release fehlt die Prüfsumme für das Setup. Das Update wurde nicht installiert.",
+        ["Update.ChecksumFailed"] = "Die Prüfsumme des heruntergeladenen Setups stimmt nicht. Das Update wurde nicht installiert.",
+        ["Update.Failed"] = "Update fehlgeschlagen",
+        ["Update.UpToDate"] = "DiskTree ist aktuell",
+        ["Update.UpToDateText"] = "Installiert ist die neueste Version ({0}).",
+        ["Update.CheckFailed"] = "Suche nach Updates fehlgeschlagen",
+        ["Update.CheckFailedText"] = "GitHub war nicht erreichbar oder hat keine gültige Antwort geliefert.",
+
+
         // ---------- Info ----------
         ["About.WindowTitle"] = "Info – DiskTree",
         ["About.TitleSuffix"] = "  ·  Info",

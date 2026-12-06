@@ -33,6 +33,9 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
+            // Update-Suche im Hintergrund, blockiert weder Start noch Scan
+            if (Updater.AutoCheck) _ = Dispatcher.InvokeAsync(() => CheckForUpdates(manual: false), DispatcherPriority.ApplicationIdle);
+
             // Aufruf mit Pfad: DiskTree.exe "D:\Daten" scannt sofort.
             var args = Environment.GetCommandLineArgs();
             // Neustart mit Adminrechten aus dem Aufraeum-Fenster
@@ -78,11 +81,106 @@ public partial class MainWindow : Window
         var about = new MenuItem { Header = Loc.T("Settings.About"), Icon = MenuGlyph("") };
         about.Click += About_Click;
 
+        var auto = new MenuItem { Header = Loc.T("Settings.AutoUpdate"), IsCheckable = true, IsChecked = Updater.AutoCheck };
+        auto.Click += (_, _) => Updater.AutoCheck = auto.IsChecked;
+        var checkNow = new MenuItem { Header = Loc.T("Settings.CheckNow"), Icon = MenuGlyph("") };
+        checkNow.Click += async (_, _) => await CheckForUpdates(manual: true);
+
         menu.Items.Add(theme);
         menu.Items.Add(language);
         menu.Items.Add(new Separator());
+        menu.Items.Add(auto);
+        menu.Items.Add(checkNow);
+        menu.Items.Add(new Separator());
         menu.Items.Add(about);
         menu.IsOpen = true;
+    }
+
+    // ---------- Updates ----------
+
+    private UpdateInfo? _update;
+
+    /// <summary>
+    /// Sucht ein neueres Release. Automatisch: still, ohne Fehlermeldung, uebersprungene Version zaehlt nicht.
+    /// Von Hand: meldet auch "aktuell" und Fehler.
+    /// </summary>
+    private async Task CheckForUpdates(bool manual)
+    {
+        UpdateInfo? info;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            info = await Updater.CheckAsync(cts.Token);
+        }
+        catch (Exception ex)
+        {
+            if (manual) ThemedDialog.Show(this, Loc.T("Update.CheckFailed"), Loc.T("Update.CheckFailedText"), ex.Message, DialogTone.Warning);
+            return;
+        }
+
+        if (info is null)
+        {
+            if (manual) ThemedDialog.Show(this, Loc.T("Update.UpToDate"), Loc.F("Update.UpToDateText", Updater.Current.ToString(3)), null, DialogTone.Success);
+            return;
+        }
+        if (!manual && Updater.Skipped == info.Version.ToString()) return;
+        _update = info;
+        ShowUpdateBar();
+    }
+
+    private void ShowUpdateBar()
+    {
+        if (_update is null) { UpdateBar.Visibility = Visibility.Collapsed; return; }
+        UpdateText.Text = Loc.F("Update.Available", _update.Version.ToString(3), Updater.Current.ToString(3));
+        UpdateBar.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateInstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is not { } info) return;
+        if (!ThemedDialog.Confirm(this, Loc.F("Update.ConfirmTitle", info.Version.ToString(3)), Loc.T("Update.ConfirmText"),
+                null, Loc.T("Update.ConfirmButton"), null, DialogTone.Question))
+            return;
+        string setup;
+        try
+        {
+            setup = ProgressDialog.RunSimple(this, Loc.T("Update.Downloading"),
+                Loc.F("Update.DownloadingStage", info.Version.ToString(3)), info.SetupUrl, () => Updater.Download(info));
+        }
+        catch (Exception ex)
+        {
+            ThemedDialog.Show(this, Loc.T("Update.Failed"), ex.Message, null, DialogTone.Warning);
+            return;
+        }
+        try { Updater.InstallAndRestart(setup); }
+        catch (Exception ex)
+        {
+            ThemedDialog.Show(this, Loc.T("Update.Failed"), ex.Message, setup, DialogTone.Warning);
+            return;
+        }
+        _cts?.Cancel();
+        Application.Current.Shutdown();
+    }
+
+    private void UpdateNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is null) return;
+        try { Process.Start(new ProcessStartInfo(_update.PageUrl) { UseShellExecute = true }); }
+        catch (Exception) { /* kein Browser */ }
+    }
+
+    private void UpdateSkip_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is null) return;
+        Updater.Skipped = _update.Version.ToString();
+        _update = null;
+        ShowUpdateBar();
+    }
+
+    private void UpdateDismiss_Click(object sender, RoutedEventArgs e)
+    {
+        _update = null;
+        ShowUpdateBar();
     }
 
     private static TextBlock MenuGlyph(string glyph) =>
@@ -106,6 +204,7 @@ public partial class MainWindow : Window
             ShowDriveUsage(_root.FullPath, _root);
         }
         else ClearSelectionPanel();
+        ShowUpdateBar();
         if (_cts is null) SetStatus("", Loc.T("Main.Ready"));
     }
 

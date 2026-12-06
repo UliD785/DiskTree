@@ -133,6 +133,28 @@ internal static class StringsIt
         ["Settings.LanguageSystem"] = "Come Windows ({0})",
         ["Settings.About"] = "Informazioni su DiskTree",
 
+        // ---------- Updates ----------
+        ["Settings.AutoUpdate"] = "Cerca aggiornamenti automaticamente",
+        ["Settings.CheckNow"] = "Cerca aggiornamenti ora",
+        ["Update.Available"] = "È disponibile DiskTree {0} – installata: {1}.",
+        ["Update.Install"] = "Installa",
+        ["Update.Notes"] = "Novità",
+        ["Update.Skip"] = "Salta questa versione",
+        ["Update.Later"] = "Più tardi",
+        ["Update.ConfirmTitle"] = "Installare DiskTree {0}?",
+        ["Update.ConfirmText"] = "DiskTree scarica il programma di installazione da GitHub, ne verifica il checksum, si chiude, installa l'aggiornamento e poi si riavvia. Se manca il runtime .NET necessario, Windows chiederà i diritti di amministratore.",
+        ["Update.ConfirmButton"] = "Installa e riavvia",
+        ["Update.Downloading"] = "Download dell'aggiornamento",
+        ["Update.DownloadingStage"] = "Download e verifica di DiskTree {0} …",
+        ["Update.ChecksumMissing"] = "Nella release manca il checksum del programma di installazione. L'aggiornamento non è stato installato.",
+        ["Update.ChecksumFailed"] = "Il checksum del programma di installazione scaricato non corrisponde. L'aggiornamento non è stato installato.",
+        ["Update.Failed"] = "Aggiornamento non riuscito",
+        ["Update.UpToDate"] = "DiskTree è aggiornato",
+        ["Update.UpToDateText"] = "Hai la versione più recente ({0}).",
+        ["Update.CheckFailed"] = "Ricerca aggiornamenti non riuscita",
+        ["Update.CheckFailedText"] = "GitHub non è raggiungibile o non ha inviato una risposta valida.",
+
+
         // ---------- Info ----------
         ["About.WindowTitle"] = "Informazioni – DiskTree",
         ["About.TitleSuffix"] = "  ·  Informazioni",

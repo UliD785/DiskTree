@@ -133,6 +133,28 @@ internal static class StringsEs
         ["Settings.LanguageSystem"] = "Como Windows ({0})",
         ["Settings.About"] = "Acerca de DiskTree",
 
+        // ---------- Updates ----------
+        ["Settings.AutoUpdate"] = "Buscar actualizaciones automáticamente",
+        ["Settings.CheckNow"] = "Buscar actualizaciones ahora",
+        ["Update.Available"] = "DiskTree {0} está disponible; tienes la {1}.",
+        ["Update.Install"] = "Instalar",
+        ["Update.Notes"] = "Novedades",
+        ["Update.Skip"] = "Omitir esta versión",
+        ["Update.Later"] = "Más tarde",
+        ["Update.ConfirmTitle"] = "¿Instalar DiskTree {0}?",
+        ["Update.ConfirmText"] = "DiskTree descarga el instalador de GitHub, comprueba su suma de verificación, se cierra, instala la actualización y se vuelve a abrir. Si falta el entorno de ejecución de .NET necesario, Windows pedirá permisos de administrador.",
+        ["Update.ConfirmButton"] = "Instalar y reiniciar",
+        ["Update.Downloading"] = "Descargando actualización",
+        ["Update.DownloadingStage"] = "Descargando y comprobando DiskTree {0} …",
+        ["Update.ChecksumMissing"] = "Falta la suma de verificación del instalador en la versión publicada. No se ha instalado la actualización.",
+        ["Update.ChecksumFailed"] = "La suma de verificación del instalador descargado no coincide. No se ha instalado la actualización.",
+        ["Update.Failed"] = "Error al actualizar",
+        ["Update.UpToDate"] = "DiskTree está actualizado",
+        ["Update.UpToDateText"] = "Tienes la versión más reciente ({0}).",
+        ["Update.CheckFailed"] = "Error al buscar actualizaciones",
+        ["Update.CheckFailedText"] = "No se pudo conectar con GitHub o no devolvió una respuesta válida.",
+
+
         // ---------- Info ----------
         ["About.WindowTitle"] = "Acerca de – DiskTree",
         ["About.TitleSuffix"] = "  ·  Acerca de",

@@ -38,6 +38,11 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
 - Fenster im Stil von Outlook (neu): eigene Titelleiste mit Laufwerkswahl in der Mitte, Befehlsleiste,
   abgesetzte Inhaltsfläche, eigene Dialoge statt der Windows-Standardfenster.
 - **Info**-Fenster mit Version, Hersteller, Lizenz und allen Komponenten Dritter.
+- **Updates**: Beim Start fragt DiskTree im Hintergrund bei GitHub nach dem neuesten Release
+  (`api.github.com`, sonst wird nichts gesendet). Ist es neuer, erscheint eine Leiste mit „Installieren“,
+  „Neuerungen“ und „Diese Version überspringen“. Installiert wird `DiskTree-Setup.exe` aus dem Release,
+  nur wenn seine SHA-256-Prüfsumme zu `SHA256SUMS.txt` passt; danach startet DiskTree neu.
+  Abschalten und von Hand suchen im Zahnrad-Menü.
 
 ## Lizenz
 
@@ -94,7 +99,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.4.0
+.\build-msi.ps1 -Version 1.5.0
 ```
 
 Ergebnis in `artifacts\`: `DiskTree-Setup-<Version>.exe`, `DiskTree-<Version>-x64.msi`, dazu für das Release

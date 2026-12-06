@@ -64,6 +64,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="48"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -191,8 +192,35 @@
             </StackPanel>
         </DockPanel>
 
+        <!-- Update-Hinweis: erscheint nur, wenn ein neueres Release gefunden wurde -->
+        <Border Grid.Row="2" x:Name="UpdateBar" Visibility="Collapsed" Margin="12,0,12,8" Padding="14,8,8,8" CornerRadius="6"
+                Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Click="UpdateDismiss_Click" Style="{StaticResource CommandButton}"
+                        ToolTip="{local:Tr Update.Later}" Padding="8,6">
+                    <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="12"/>
+                </Button>
+                <Button DockPanel.Dock="Right" Click="UpdateSkip_Click" Style="{StaticResource CommandButton}" Margin="4,0,0,0">
+                    <TextBlock Text="{local:Tr Update.Skip}"/>
+                </Button>
+                <Button DockPanel.Dock="Right" Click="UpdateNotes_Click" Style="{StaticResource CommandButton}" Margin="4,0,0,0">
+                    <TextBlock Text="{local:Tr Update.Notes}"/>
+                </Button>
+                <Button DockPanel.Dock="Right" Click="UpdateInstall_Click" Style="{DynamicResource AccentButtonStyle}" Margin="12,0,0,0" Padding="12,5">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{local:Tr Update.Install}"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" VerticalAlignment="Center" Margin="0,0,10,0"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                <TextBlock x:Name="UpdateText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+            </DockPanel>
+        </Border>
+
         <!-- Inhaltsflaeche: abgesetzt vom Mica-Hintergrund, oben links gerundet wie in Outlook -->
-        <Border Grid.Row="2" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+        <Border Grid.Row="3" Background="{DynamicResource LayerFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
         <Grid Margin="16,14,16,10">
         <Grid.RowDefinitions>
