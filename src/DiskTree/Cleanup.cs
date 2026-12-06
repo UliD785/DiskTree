@@ -41,6 +41,20 @@ public sealed class CleanupItem : INotifyPropertyChanged
     public string? ActionLabel { get; init; }
     public Action? Action { get; set; }
     public bool HasAction => ActionLabel is not null;
+    /// <summary>Zweiter Knopf (z. B. WSL: Sparse umschalten neben Komprimieren).</summary>
+    public string? ActionLabel2 { get; init; }
+    public Action? Action2 { get; set; }
+    public bool HasAction2 => ActionLabel2 is not null;
+    /// <summary>Ausfuehrliche Erklaerung fuer das (i): was ist das, was passiert beim Loeschen.</summary>
+    public string? Info { get; init; }
+    public bool HasInfo => Info is not null;
+    /// <summary>WSL-Abbild, wenn die Zeile eines beschreibt.</summary>
+    public WslDisk? Wsl { get; init; }
+
+    private string _detail = "";
+    /// <summary>Zusatzzeile unter der Beschreibung (z. B. Schaetzung).</summary>
+    public string Detail { get => _detail; set { _detail = value; Changed(); Changed(nameof(HasDetail)); } }
+    public bool HasDetail => _detail.Length > 0;
 
     private long _size = -1;
     private long _count;
@@ -149,6 +163,7 @@ public static class Cleanup
 
         items.AddRange(Browsers());
         items.AddRange(DeveloperCaches());
+        items.AddRange(WslDisks());
         items.AddRange(Hints());
 
         // Was es nicht gibt, gar nicht erst zeigen
@@ -251,18 +266,78 @@ public static class Cleanup
 
     private static IEnumerable<CleanupItem> DeveloperCaches()
     {
-        (string name, string desc, string[] paths)[] caches =
+        (string name, string desc, string? info, string[] paths)[] caches =
         [
             ("NuGet-Pakete", "Heruntergeladene .NET-Pakete. Werden beim nächsten Build neu geladen – der erste Build dauert dann länger.",
+                NuGetInfo,
                 [Path.Combine(Profile, @".nuget\packages"), Path.Combine(Local, @"NuGet\v3-cache"), Path.Combine(Local, @"NuGet\plugins-cache")]),
-            ("npm-Cache", "Zwischenspeicher von npm. Projekte selbst bleiben unberührt.", [Path.Combine(Local, "npm-cache")]),
-            ("Yarn-Cache", "Zwischenspeicher von Yarn.", [Path.Combine(Local, @"Yarn\Cache")]),
-            ("pip-Cache", "Zwischenspeicher von Python-Paketen.", [Path.Combine(Local, @"pip\cache")]),
-            ("Gradle-Cache", "Heruntergeladene Abhängigkeiten von Gradle-Builds.", [Path.Combine(Profile, @".gradle\caches")]),
-            ("Visual-Studio-Cache", "Komponentencache von Visual Studio.", [Path.Combine(Local, @"Microsoft\VisualStudio\Packages")]),
+            ("npm-Cache", "Zwischenspeicher von npm. Projekte selbst bleiben unberührt.", NpmInfo, [Path.Combine(Local, "npm-cache")]),
+            ("Yarn-Cache", "Zwischenspeicher von Yarn.", null, [Path.Combine(Local, @"Yarn\Cache")]),
+            ("pip-Cache", "Zwischenspeicher von Python-Paketen.", PipInfo, [Path.Combine(Local, @"pip\cache")]),
+            ("Gradle-Cache", "Heruntergeladene Abhängigkeiten von Gradle-Builds.", null, [Path.Combine(Profile, @".gradle\caches")]),
+            ("Visual-Studio-Cache", "Komponentencache von Visual Studio.", null, [Path.Combine(Local, @"Microsoft\VisualStudio\Packages")]),
         ];
-        foreach (var (name, desc, paths) in caches)
-            yield return new CleanupItem { Group = "Entwicklung", Name = name, Description = desc, Glyph = "\uE943", Paths = [.. paths] };
+        foreach (var (name, desc, info, paths) in caches)
+            yield return new CleanupItem { Group = "Entwicklung", Name = name, Description = desc, Info = info, Glyph = "\uE943", Paths = [.. paths] };
+    }
+
+    private const string NuGetInfo =
+        "Was ist das?\n" +
+        "Der globale Paketordner von NuGet (%USERPROFILE%\\.nuget\\packages) und dessen HTTP-Cache. Jedes .NET-Projekt " +
+        "auf diesem Rechner holt seine Pakete von hier, statt sie neu herunterzuladen. Von jedem Paket liegt jede je " +
+        "benutzte Version daneben – darum wächst der Ordner über die Jahre stark.\n\n" +
+        "Was passiert beim Löschen?\n" +
+        "Nichts geht verloren: Beim nächsten Build oder „dotnet restore“ lädt NuGet die benötigten Pakete erneut von " +
+        "nuget.org bzw. den eingetragenen Feeds.\n\n" +
+        "Risiken\n" +
+        "• Der erste Build danach dauert länger und braucht Internet.\n" +
+        "• Ohne Netz (unterwegs, VPN aus) bauen Projekte erst wieder, wenn die Feeds erreichbar sind.\n" +
+        "• Pakete aus internen Feeds, die es dort nicht mehr gibt, lassen sich nicht wiederherstellen.\n" +
+        "• Läuft gerade Visual Studio oder ein Build, bleiben gesperrte Dateien stehen.\n\n" +
+        "Gleichwertig: „dotnet nuget locals all --clear“.";
+
+    private const string NpmInfo =
+        "Was ist das?\n" +
+        "Der Zwischenspeicher von npm (%LOCALAPPDATA%\\npm-cache). npm legt hier jedes heruntergeladene Paketarchiv ab, " +
+        "damit „npm install“ es nicht erneut laden muss. Die node_modules-Ordner der Projekte sind davon getrennt und " +
+        "bleiben unberührt.\n\n" +
+        "Was passiert beim Löschen?\n" +
+        "npm lädt Pakete beim nächsten „npm install“ wieder aus der Registry. Schon installierte Projekte laufen weiter.\n\n" +
+        "Risiken\n" +
+        "• Installationen danach sind langsamer und brauchen Internet.\n" +
+        "• „npm install --offline“ geht erst wieder, wenn der Cache neu gefüllt ist.\n" +
+        "• Auch Werkzeuge, die über npx laufen, werden neu geladen.\n\n" +
+        "Gleichwertig: „npm cache clean --force“.";
+
+    private const string PipInfo =
+        "Was ist das?\n" +
+        "Der Zwischenspeicher von pip (%LOCALAPPDATA%\\pip\\cache): heruntergeladene Python-Pakete und lokal gebaute " +
+        "Wheels. Installierte Pakete in Python oder in virtuellen Umgebungen liegen woanders und bleiben unberührt.\n\n" +
+        "Was passiert beim Löschen?\n" +
+        "pip lädt Pakete beim nächsten „pip install“ wieder von PyPI bzw. dem eingetragenen Index.\n\n" +
+        "Risiken\n" +
+        "• Pakete ohne fertiges Wheel (C-Erweiterungen) werden neu übersetzt – das kann Minuten dauern und einen " +
+        "Compiler verlangen.\n" +
+        "• Ohne Internet lassen sich keine neuen Umgebungen aufsetzen.\n\n" +
+        "Gleichwertig: „pip cache purge“.";
+
+    private static IEnumerable<CleanupItem> WslDisks()
+    {
+        List<WslDisk> disks;
+        try { disks = Wsl.FindDisks(); }
+        catch (Exception) { disks = []; }
+        foreach (var d in disks)
+            yield return new CleanupItem
+            {
+                Group = "WSL", Name = $"{d.Distro} – virtuelle Festplatte", Glyph = "", Kind = CleanupKind.Hint, Wsl = d,
+                Paths = [d.VhdPath],
+                Description = d.IsSparse
+                    ? "Sparse ist an: Was Linux freigibt, gibt das Abbild von selbst an Windows zurück."
+                    : "Sparse ist aus: Das Abbild wächst, schrumpft aber nie von selbst – in Linux gelöschte Dateien belegen unter Windows weiter Platz.",
+                Info = Wsl.Info,
+                ActionLabel = "Komprimieren …",
+                ActionLabel2 = d.IsSparse ? "Sparse ausschalten …" : "Sparse einschalten …",
+            };
     }
 
     private static IEnumerable<CleanupItem> Hints()
@@ -322,6 +397,12 @@ public static class Cleanup
             {
                 case CleanupKind.RecycleBin:
                     (size, count) = Deleter.RecycleBinSize();
+                    break;
+                case CleanupKind.Hint when item.Wsl is { } disk:
+                    // Groesse = geschaetzt freizugeben; das Abbild selbst steht in der Zusatzzeile
+                    var est = Wsl.Estimate(disk);
+                    size = est.Reclaimable ?? 0;
+                    item.Detail = est.Text;
                     break;
                 case CleanupKind.Hint:
                     foreach (var p in item.Paths)

@@ -32,7 +32,6 @@ public partial class CleanupWindow : Window
 
         Loaded += async (_, _) => await Reload(keepChoice: false);
         Closing += (_, e) => { if (_cleaning) e.Cancel = true; else _measureCts?.Cancel(); };
-        StateChanged += (_, _) => Root.Margin = WindowState == WindowState.Maximized ? new Thickness(8) : new Thickness(0);
     }
 
     private async Task Reload(bool keepChoice)
@@ -48,6 +47,11 @@ public partial class CleanupWindow : Window
             {
                 var path = i.Paths[0];
                 i.Action = () => { _scanPath(path); Close(); };
+            }
+            if (i.Wsl is { } disk)
+            {
+                i.Action = () => CompactWsl(disk);
+                i.Action2 = () => ToggleSparse(disk);
             }
             i.PropertyChanged += Item_PropertyChanged;
         }
@@ -175,6 +179,90 @@ public partial class CleanupWindow : Window
     private void HintAction_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: CleanupItem item }) item.Action?.Invoke();
+    }
+
+    private void HintAction2_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: CleanupItem item }) item.Action2?.Invoke();
+    }
+
+    // ---------- WSL ----------
+
+    private const string WslStopWarning =
+        "Die Distribution wird dafür angehalten – alles, was darin läuft, wird beendet (z. B. Docker, Kubernetes, " +
+        "Datenbanken, offene Shells). Wer auf Nummer sicher gehen will, sichert vorher mit „wsl --export“.";
+
+    private async void CompactWsl(WslDisk disk)
+    {
+        if (_cleaning) return;
+        var item = _items.FirstOrDefault(i => i.Wsl == disk);
+        var estimate = item is { Size: > 0 } ? $"Geschätzt frei: etwa {Fmt.Size(item.Size)}." : "Wie viel frei wird, lässt sich vorher nicht schätzen.";
+        if (!Wsl.CanCompact && !Cleanup.IsAdmin)
+        {
+            ThemedDialog.Show(this, "Komprimieren nicht möglich",
+                "Diese WSL-Version kennt „--compact“ nicht. Entweder WSL aktualisieren („wsl --update“) oder DiskTree als Administrator starten – dann komprimiert DiskTree über diskpart.",
+                null, DialogTone.Warning);
+            return;
+        }
+        var how = Wsl.CanCompact ? "" : "\n\nDiese WSL-Version kann das nicht selbst; DiskTree beendet deshalb ganz WSL (alle Distributionen) und komprimiert mit diskpart.";
+        if (!ThemedDialog.Confirm(this, $"„{disk.Distro}“ komprimieren?",
+                WslStopWarning + " Das kann bei großen Abbildern mehrere Minuten dauern." + how,
+                $"{disk.VhdPath}\n{estimate}", "Anhalten und komprimieren", "Abbrechen", DialogTone.Warning))
+            return;
+
+        _measureCts?.Cancel();
+        _cleaning = true;
+        try
+        {
+            var (ok, freed, message) = ProgressDialog.RunSimple(this, "Komprimiere WSL-Abbild",
+                $"{disk.Distro} wird angehalten und komprimiert …", disk.VhdPath, () => Wsl.Compact(disk));
+            if (ok)
+            {
+                FreedBytes += freed;
+                ThemedDialog.Show(this, $"{Fmt.Size(freed)} freigegeben", $"Das Abbild von „{disk.Distro}“ ist komprimiert.",
+                    string.IsNullOrWhiteSpace(message) ? null : message, DialogTone.Success);
+            }
+            else ThemedDialog.Show(this, "Komprimieren fehlgeschlagen", "WSL hat einen Fehler gemeldet.", message, DialogTone.Warning);
+        }
+        catch (InvalidOperationException ex) { ThemedDialog.Show(this, "Komprimieren fehlgeschlagen", ex.Message, null, DialogTone.Warning); }
+        finally { _cleaning = false; }
+        await Reload(keepChoice: true);
+    }
+
+    private async void ToggleSparse(WslDisk disk)
+    {
+        if (_cleaning) return;
+        var on = !disk.IsSparse;
+        if (!Wsl.CanSetSparse)
+        {
+            ThemedDialog.Show(this, "Nicht möglich", "Diese WSL-Version kennt „--set-sparse“ nicht. Bitte WSL aktualisieren: „wsl --update“.", null, DialogTone.Warning);
+            return;
+        }
+        var message = on
+            ? "Danach gibt WSL Platz, den Linux freigibt, laufend an Windows zurück. " + WslStopWarning
+            : "Danach wächst das Abbild wieder nur noch und schrumpft nicht mehr von selbst. " + WslStopWarning;
+        if (on && Wsl.SparseNeedsUnsafe)
+            message += "\n\nDiese WSL-Version stuft Sparse als unsicher ein (Berichte über beschädigte Abbilder) und verlangt dafür „--allow-unsafe“. Mit dem Bestätigen wird es mitgegeben.";
+        if (!ThemedDialog.Confirm(this, on ? $"Sparse für „{disk.Distro}“ einschalten?" : $"Sparse für „{disk.Distro}“ ausschalten?",
+                message, disk.VhdPath, on ? "Anhalten und einschalten" : "Anhalten und ausschalten", "Abbrechen", DialogTone.Warning))
+            return;
+
+        _measureCts?.Cancel();
+        _cleaning = true;
+        try
+        {
+            var (ok, output) = ProgressDialog.RunSimple(this, on ? "Schalte Sparse ein" : "Schalte Sparse aus",
+                $"{disk.Distro} wird angehalten …", disk.VhdPath, () => Wsl.SetSparse(disk, on));
+            if (ok)
+                ThemedDialog.Show(this, on ? "Sparse ist an" : "Sparse ist aus",
+                    on ? "Freigewordener Platz geht ab jetzt laufend an Windows zurück. Was schon belegt ist, gibt erst „Komprimieren“ frei."
+                       : "Das Abbild schrumpft nicht mehr von selbst. „Komprimieren“ gibt Platz bei Bedarf einmalig frei.",
+                    string.IsNullOrWhiteSpace(output) ? null : output, DialogTone.Success);
+            else ThemedDialog.Show(this, "Umschalten fehlgeschlagen", "WSL hat einen Fehler gemeldet.", output, DialogTone.Warning);
+        }
+        catch (InvalidOperationException ex) { ThemedDialog.Show(this, "Umschalten fehlgeschlagen", ex.Message, null, DialogTone.Warning); }
+        finally { _cleaning = false; }
+        await Reload(keepChoice: true);
     }
 
     private void Admin_Click(object sender, RoutedEventArgs e)

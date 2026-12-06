@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
 
     <ApplicationIcon>Assets\DiskTree.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Product>DiskTree</Product>
     <Description>Speicherplatz als Baum</Description>
     <Copyright>UliD785</Copyright>
@@ -24,6 +24,11 @@
   <ItemGroup>
     <Resource Include="Assets\DiskTree.ico" />
     <Resource Include="Assets\DiskTree.png" />
+    <!-- Lizenztexte: im Programm fuer "Info", neben der exe fuer das MSI -->
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE.txt" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

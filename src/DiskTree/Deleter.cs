@@ -11,7 +11,7 @@ public sealed class DeleteProgress
     public long Bytes => Interlocked.Read(ref _bytes);
     public long Files => Interlocked.Read(ref _files);
     public long SkippedFiles => Interlocked.Read(ref _skipped);
-    public string Current => _current;
+    public string Current { get => _current; set => _current = value; }
     /// <summary>Was gerade bearbeitet wird (z. B. der Bereich beim Aufraeumen).</summary>
     public volatile string Stage = "";
     public void Deleted(string path, long bytes) { Interlocked.Add(ref _bytes, bytes); Interlocked.Increment(ref _files); _current = path; }

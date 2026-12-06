@@ -93,6 +93,8 @@ public partial class MainWindow : Window
 
     private void Cleanup_Click(object sender, RoutedEventArgs e) => OpenCleanup();
 
+    private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
     private void OpenCleanup()
     {
         string? scanAfter = null;

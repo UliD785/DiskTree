@@ -6,9 +6,9 @@
         WindowStartupLocation="CenterOwner" Icon="Assets/DiskTree.ico"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
 
-    <!-- Eigene Titelleiste: Inhalt reicht bis oben, Windows zeichnet nur noch die drei Knoepfe -->
+    <!-- Eigene Titelleiste wie im Hauptfenster: Inhalt reicht bis oben, eigene Fensterknoepfe -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="-1" UseAeroCaptionButtons="True" CornerRadius="0"/>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="-1" UseAeroCaptionButtons="False" CornerRadius="0"/>
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
@@ -40,6 +40,7 @@
         </Grid.RowDefinitions>
 
         <!-- Titelleiste -->
+        <local:CaptionButtons ButtonHeight="40"/>
         <StackPanel Orientation="Horizontal" Margin="16,0,150,0" VerticalAlignment="Center">
             <Image Source="Assets/DiskTree.png" Width="18" Height="18" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
             <TextBlock Text="DiskTree" FontSize="12" VerticalAlignment="Center"/>
@@ -120,9 +121,21 @@
                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                     </Grid>
                                     <StackPanel Grid.Column="2" Margin="6,0,16,0">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Style="{StaticResource InfoBadge}" Visibility="{Binding HasInfo, Converter={StaticResource Visible}}">
+                                                <TextBlock.ToolTip>
+                                                    <ToolTip MaxWidth="460" Padding="12,10">
+                                                        <TextBlock Text="{Binding Info}" TextWrapping="Wrap" LineHeight="18"/>
+                                                    </ToolTip>
+                                                </TextBlock.ToolTip>
+                                            </TextBlock>
+                                        </StackPanel>
                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Secondary}" TextWrapping="Wrap"
                                                    FontSize="12" Margin="0,2,0,0"/>
+                                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                   Visibility="{Binding HasDetail, Converter={StaticResource Visible}}"/>
                                         <Border Margin="0,6,0,0" Padding="8,3" CornerRadius="4" HorizontalAlignment="Left"
                                                 Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                                                 Visibility="{Binding HasNote, Converter={StaticResource Visible}}">
@@ -141,9 +154,12 @@
                                         <ProgressBar IsIndeterminate="True" Height="3" Width="80" HorizontalAlignment="Right" Margin="0,5,0,0"
                                                      Visibility="{Binding IsMeasuring, Converter={StaticResource Visible}}"/>
                                     </StackPanel>
-                                    <Button Grid.Column="4" Content="{Binding ActionLabel}" Margin="12,0,0,0" VerticalAlignment="Top"
-                                            Click="HintAction_Click"
-                                            Visibility="{Binding HasAction, Converter={StaticResource Visible}}"/>
+                                    <StackPanel Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Top">
+                                        <Button Content="{Binding ActionLabel}" Click="HintAction_Click" HorizontalAlignment="Stretch"
+                                                Visibility="{Binding HasAction, Converter={StaticResource Visible}}"/>
+                                        <Button Content="{Binding ActionLabel2}" Click="HintAction2_Click" HorizontalAlignment="Stretch" Margin="0,6,0,0"
+                                                Visibility="{Binding HasAction2, Converter={StaticResource Visible}}"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
                             <DataTemplate.Triggers>

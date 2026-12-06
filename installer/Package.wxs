@@ -50,6 +50,8 @@
       <!-- Feste Guid: Datei plus Registry-KeyPath laesst WiX nicht selbst ableiten -->
       <Component Id="AppExe" Directory="INSTALLFOLDER" Guid="F48AB15F-A334-47F6-BF84-07EAA607F412">
         <File Id="DiskTreeExe" Source="$(var.PublishDir)DiskTree.exe" />
+        <File Id="LicenseTxt" Source="$(var.PublishDir)LICENSE.txt" />
+        <File Id="ThirdPartyNotices" Source="$(var.PublishDir)THIRD-PARTY-NOTICES.txt" />
         <RegistryValue Root="HKCU" Key="Software\DiskTree" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
         <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
         <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />

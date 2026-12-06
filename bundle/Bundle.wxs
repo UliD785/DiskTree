@@ -20,7 +20,7 @@
 
     <BootstrapperApplication>
       <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense"
-                                              LicenseUrl="https://github.com/UliD785/DiskTree"
+                                              LicenseUrl="https://github.com/UliD785/DiskTree/blob/main/LICENSE"
                                               LogoFile="$(var.AssetsDir)DiskTree-64.png"
                                               SuppressOptionsUI="yes"
                                               ShowVersion="yes" />

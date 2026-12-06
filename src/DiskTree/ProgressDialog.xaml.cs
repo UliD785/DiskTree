@@ -19,6 +19,7 @@ public partial class ProgressDialog : Window
     private readonly DispatcherTimer _timer;
     private readonly Stopwatch _watch = Stopwatch.StartNew();
     private bool _done;
+    private bool _simple;
 
     private ProgressDialog(string title, long totalBytes, DeleteProgress progress)
     {
@@ -44,6 +45,12 @@ public partial class ProgressDialog : Window
     {
         var bytes = _progress.Bytes;
         StageText.Text = _progress.Stage;
+        if (_simple)
+        {
+            CurrentText.Text = _progress.Current;
+            ElapsedText.Text = $"{_watch.Elapsed:mm\\:ss}";
+            return;
+        }
         AmountText.Text = _totalBytes > 0 ? $"{Fmt.Size(bytes)} von {Fmt.Size(_totalBytes)} freigegeben" : $"{Fmt.Size(bytes)} freigegeben";
         if (_totalBytes > 0)
         {
@@ -70,6 +77,36 @@ public partial class ProgressDialog : Window
     private void Drag(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+    }
+
+    /// <summary>
+    /// Fuer Vorgaenge ohne Zaehler, die sich nicht sicher abbrechen lassen (WSL anhalten, komprimieren):
+    /// unbestimmter Balken, Arbeitsschritt, verstrichene Zeit, kein Abbrechen.
+    /// </summary>
+    public static T RunSimple<T>(Window owner, string title, string stage, string detail, Func<T> work)
+    {
+        var progress = new DeleteProgress { Stage = stage, Current = detail };
+        var dlg = new ProgressDialog(title, 0, progress) { Owner = owner, _simple = true };
+        dlg.AmountText.Visibility = dlg.PercentText.Visibility = dlg.CountText.Visibility = Visibility.Collapsed;
+        dlg.CancelButton.Visibility = Visibility.Collapsed;
+        dlg.Refresh();
+        T result = default!;
+        Exception? error = null;
+        dlg.Loaded += async (_, _) =>
+        {
+            dlg._timer.Start();
+            try { result = await Task.Run(work); }
+            catch (Exception ex) { error = ex; }
+            finally
+            {
+                dlg._done = true;
+                dlg._timer.Stop();
+                dlg.Close();
+            }
+        };
+        dlg.ShowDialog();
+        if (error is not null) throw new InvalidOperationException(error.Message, error);
+        return result;
     }
 
     /// <summary>
