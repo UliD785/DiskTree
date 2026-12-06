@@ -1,0 +1,52 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!--
+    Installation je Benutzer nach %LOCALAPPDATA%\Programs\DiskTree - ohne Adminrechte.
+    Die UpgradeCode bleibt fuer alle Versionen gleich, sonst ersetzt eine neue Version die alte nicht.
+    Bausteine im Benutzerprofil brauchen einen HKCU-Schluessel als KeyPath (ICE38) und
+    RemoveFolder fuer ihre Ordner (ICE64).
+  -->
+  <Package Name="DiskTree"
+           Manufacturer="UliD785"
+           Version="$(var.Version)"
+           UpgradeCode="FAE2EC62-77AD-4937-BE3E-31B620F01217"
+           Scope="perUser"
+           Language="1031"
+           Codepage="1252">
+
+    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von DiskTree ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="DiskTreeIcon" SourceFile="$(var.AssetsDir)DiskTree.ico" />
+    <Property Id="ARPPRODUCTICON" Value="DiskTreeIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/UliD785/DiskTree" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="DiskTree" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="DiskTree">
+      <!-- Feste Guid: Datei plus Registry-KeyPath laesst WiX nicht selbst ableiten -->
+      <Component Id="AppExe" Directory="INSTALLFOLDER" Guid="F48AB15F-A334-47F6-BF84-07EAA607F412">
+        <File Id="DiskTreeExe" Source="$(var.PublishDir)DiskTree.exe" />
+        <RegistryValue Root="HKCU" Key="Software\DiskTree" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
+      </Component>
+
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="DiskTreeShortcut"
+                  Name="DiskTree"
+                  Description="Speicherplatz als Baum"
+                  Target="[INSTALLFOLDER]DiskTree.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="DiskTreeIcon" />
+        <RegistryValue Root="HKCU" Key="Software\DiskTree" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

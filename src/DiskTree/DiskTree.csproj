@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- ThemeMode (Fluent) ist in WPF noch als experimentell markiert -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+
+    <ApplicationIcon>Assets\DiskTree.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>DiskTree</Product>
+    <Description>Speicherplatz als Baum</Description>
+    <Copyright>UliD785</Copyright>
+
+    <!-- Veroeffentlicht als eine einzelne exe; braucht die .NET 10 Desktop Runtime -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\DiskTree.ico" />
+    <Resource Include="Assets\DiskTree.png" />
+  </ItemGroup>
+
+</Project>
