@@ -49,7 +49,7 @@ public static class ShellIcons
         if (TypeCache.TryGetValue(extension, out var t)) return t;
         var info = new ShFileInfo();
         SHGetFileInfo("x" + (extension == "(ohne)" ? "" : extension), AttrNormal, ref info, (uint)Marshal.SizeOf<ShFileInfo>(), TypeName | UseFileAttributes);
-        t = string.IsNullOrWhiteSpace(info.szTypeName) ? "Datei" : info.szTypeName;
+        t = string.IsNullOrWhiteSpace(info.szTypeName) ? Loc.T("Ext.File") : info.szTypeName;
         TypeCache[extension] = t;
         return t;
     }

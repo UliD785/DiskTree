@@ -22,7 +22,11 @@ public enum CleanupKind
 /// <summary>Eine Empfehlung im Aufraeum-Fenster.</summary>
 public sealed class CleanupItem : INotifyPropertyChanged
 {
-    public required string Group { get; init; }
+    /// <summary>Stabiler Schluessel (temp, browser:..., dev:..., wsl:...) - fuer Reihenfolge und Wiederwahl.</summary>
+    public required string Id { get; init; }
+    /// <summary>system, browser, dev, wsl, hints - angezeigt wird <see cref="Group"/>.</summary>
+    public required string GroupKey { get; init; }
+    public string Group => Loc.T("Group." + GroupKey);
     public required string Name { get; init; }
     public required string Description { get; init; }
     public string Glyph { get; init; } = "\uE74D";
@@ -73,10 +77,10 @@ public sealed class CleanupItem : INotifyPropertyChanged
         ? (Interlocked.Read(ref LiveBytes) is var b and > 0 ? Fmt.Size(b) : "")
         : _size < 0 ? "" : Kind == CleanupKind.Hint && _size == 0 ? "" : Fmt.Size(_size);
     public string CountText => _isMeasuring
-        ? $"{Fmt.Count(Interlocked.Read(ref LiveFiles))} Dateien …"
+        ? Loc.F("Clean.FilesRunning", Fmt.Count(Interlocked.Read(ref LiveFiles)))
         : _count <= 0 ? ""
-        : Kind == CleanupKind.RecycleBin ? (_count == 1 ? "1 Element" : $"{Fmt.Count(_count)} Elemente")
-        : _count == 1 ? "1 Datei" : $"{Fmt.Count(_count)} Dateien";
+        : Kind == CleanupKind.RecycleBin ? (_count == 1 ? Loc.T("Clean.OneElement") : Loc.F("Clean.Elements", Fmt.Count(_count)))
+        : _count == 1 ? Loc.T("Clean.OneFile") : Loc.F("Clean.Files", Fmt.Count(_count));
     public bool IsMeasuring { get => _isMeasuring; set { _isMeasuring = value; Changed(); Changed(nameof(SizeText)); Changed(nameof(CountText)); } }
     /// <summary>Zwischenstand anzeigen (vom UI-Takt).</summary>
     public void RefreshLive() { Changed(nameof(SizeText)); Changed(nameof(CountText)); }
@@ -110,53 +114,53 @@ public static class Cleanup
         {
             new()
             {
-                Group = "System", Name = "Temporäre Dateien", Glyph = "\uE7C3", Recommended = true,
-                Description = "Reste von Installationen und Programmen im eigenen Temp-Ordner. Nur Dateien, die seit mehr als einem Tag unverändert sind.",
+                Id = "temp", GroupKey = "system", Name = Loc.T("Clean.Temp"), Glyph = "\uE7C3", Recommended = true,
+                Description = Loc.T("Clean.TempDesc"),
                 Paths = [Path.GetTempPath()], OlderThan = TimeSpan.FromDays(1),
             },
             new()
             {
-                Group = "System", Name = "Temporäre Dateien von Windows", Glyph = "\uE7C3", NeedsAdmin = true, Recommended = true,
-                Description = "Windows\\Temp, älter als ein Tag.",
+                Id = "wintemp", GroupKey = "system", Name = Loc.T("Clean.WinTemp"), Glyph = "\uE7C3", NeedsAdmin = true, Recommended = true,
+                Description = Loc.T("Clean.WinTempDesc"),
                 Paths = [Path.Combine(WinDir, "Temp")], OlderThan = TimeSpan.FromDays(1),
             },
             new()
             {
-                Group = "System", Name = "Papierkorb", Glyph = "\uE74D", Kind = CleanupKind.RecycleBin,
-                Description = "Gelöschte Dateien aller Laufwerke. Danach nicht mehr wiederherstellbar.",
+                Id = "recycle", GroupKey = "system", Name = Loc.T("Clean.Recycle"), Glyph = "\uE74D", Kind = CleanupKind.RecycleBin,
+                Description = Loc.T("Clean.RecycleDesc"),
             },
             new()
             {
-                Group = "System", Name = "Fehlerberichte", Glyph = "\uE7BA", Recommended = true,
-                Description = "Berichte von Programmabstürzen, die Windows sammelt (WER).",
+                Id = "wer", GroupKey = "system", Name = Loc.T("Clean.Wer"), Glyph = "\uE7BA", Recommended = true,
+                Description = Loc.T("Clean.WerDesc"),
                 Paths = [Path.Combine(Local, @"Microsoft\Windows\WER"), Path.Combine(ProgramData, @"Microsoft\Windows\WER")],
             },
             new()
             {
-                Group = "System", Name = "Absturzabbilder", Glyph = "\uE7BA", Recommended = true,
-                Description = "Speicherabbilder abgestürzter Programme und von Windows (Minidump, MEMORY.DMP). Nur zur Fehlersuche nötig.",
+                Id = "dumps", GroupKey = "system", Name = Loc.T("Clean.Dumps"), Glyph = "\uE7BA", Recommended = true,
+                Description = Loc.T("Clean.DumpsDesc"),
                 Kind = CleanupKind.Files,
                 Paths = [Path.Combine(Local, "CrashDumps"), Path.Combine(WinDir, "Minidump"), Path.Combine(WinDir, "LiveKernelReports"), WinDir],
                 Pattern = "*.dmp",
             },
             new()
             {
-                Group = "System", Name = "Miniaturansichten", Glyph = "\uE91B",
-                Description = "Vorschaubilder des Explorers. Werden bei Bedarf neu erstellt; der Explorer hält einige davon offen.",
+                Id = "thumbs", GroupKey = "system", Name = Loc.T("Clean.Thumbs"), Glyph = "\uE91B",
+                Description = Loc.T("Clean.ThumbsDesc"),
                 Kind = CleanupKind.Files, Paths = [Path.Combine(Local, @"Microsoft\Windows\Explorer")], Pattern = "thumbcache_*.db",
             },
             new()
             {
-                Group = "System", Name = "Grafik-Shader-Caches", Glyph = "\uE7F4", Recommended = true,
-                Description = "Vorübersetzte Shader von DirectX und Grafiktreibern. Spiele bauen sie beim nächsten Start neu.",
+                Id = "shaders", GroupKey = "system", Name = Loc.T("Clean.Shaders"), Glyph = "\uE7F4", Recommended = true,
+                Description = Loc.T("Clean.ShadersDesc"),
                 Paths = [Path.Combine(Local, "D3DSCache"), Path.Combine(Local, @"NVIDIA\DXCache"), Path.Combine(Local, @"NVIDIA\GLCache"),
                          Path.Combine(Local, @"AMD\DxCache"), Path.Combine(Local, @"AMD\DxcCache"), Path.Combine(Local, @"AMD\GLCache"),
                          Path.Combine(Local, @"Intel\ShaderCache")],
             },
             new()
             {
-                Group = "System", Name = "Windows-Update-Downloads", Glyph = "\uE895", NeedsAdmin = true,
-                Description = "Bereits installierte Update-Pakete. Windows lädt sie bei Bedarf neu.",
+                Id = "wu", GroupKey = "system", Name = Loc.T("Clean.WinUpdate"), Glyph = "\uE895", NeedsAdmin = true,
+                Description = Loc.T("Clean.WinUpdateDesc"),
                 Paths = [Path.Combine(WinDir, @"SoftwareDistribution\Download")], OlderThan = TimeSpan.FromDays(10),
             },
         };
@@ -226,8 +230,8 @@ public static class Cleanup
 
             yield return new CleanupItem
             {
-                Group = "Browser", Name = name + " – Cache", Glyph = "\uE774", Recommended = true,
-                Description = $"Zwischengespeicherte Seiten, Bilder und Skripte aller Profile. Lesezeichen, Verlauf, Passwörter und Anmeldungen bleiben erhalten.",
+                Id = "browser:" + name, GroupKey = "browser", Name = Loc.F("Clean.BrowserCache", name), Glyph = "\uE774", Recommended = true,
+                Description = Loc.T("Clean.ChromiumDesc"),
                 Paths = paths, Processes = [process], ProcessLabel = name,
             };
         }
@@ -257,8 +261,8 @@ public static class Cleanup
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             yield return new CleanupItem
             {
-                Group = "Browser", Name = name + " – Cache", Glyph = "\uE774", Recommended = true,
-                Description = "Zwischengespeicherte Seiten und Bilder aller Profile. Lesezeichen, Verlauf und Anmeldungen bleiben erhalten.",
+                Id = "browser:" + name, GroupKey = "browser", Name = Loc.F("Clean.BrowserCache", name), Glyph = "\uE774", Recommended = true,
+                Description = Loc.T("Clean.GeckoDesc"),
                 Paths = paths, Processes = [process], ProcessLabel = name,
             };
         }
@@ -266,60 +270,23 @@ public static class Cleanup
 
     private static IEnumerable<CleanupItem> DeveloperCaches()
     {
-        (string name, string desc, string? info, string[] paths)[] caches =
+        // Schluessel: Clean.<key>, Clean.<key>Desc, optional Clean.<key>Info
+        (string key, bool info, string[] paths)[] caches =
         [
-            ("NuGet-Pakete", "Heruntergeladene .NET-Pakete. Werden beim nächsten Build neu geladen – der erste Build dauert dann länger.",
-                NuGetInfo,
-                [Path.Combine(Profile, @".nuget\packages"), Path.Combine(Local, @"NuGet\v3-cache"), Path.Combine(Local, @"NuGet\plugins-cache")]),
-            ("npm-Cache", "Zwischenspeicher von npm. Projekte selbst bleiben unberührt.", NpmInfo, [Path.Combine(Local, "npm-cache")]),
-            ("Yarn-Cache", "Zwischenspeicher von Yarn.", null, [Path.Combine(Local, @"Yarn\Cache")]),
-            ("pip-Cache", "Zwischenspeicher von Python-Paketen.", PipInfo, [Path.Combine(Local, @"pip\cache")]),
-            ("Gradle-Cache", "Heruntergeladene Abhängigkeiten von Gradle-Builds.", null, [Path.Combine(Profile, @".gradle\caches")]),
-            ("Visual-Studio-Cache", "Komponentencache von Visual Studio.", null, [Path.Combine(Local, @"Microsoft\VisualStudio\Packages")]),
+            ("NuGet", true, [Path.Combine(Profile, @".nuget\packages"), Path.Combine(Local, @"NuGet\v3-cache"), Path.Combine(Local, @"NuGet\plugins-cache")]),
+            ("Npm", true, [Path.Combine(Local, "npm-cache")]),
+            ("Yarn", false, [Path.Combine(Local, @"Yarn\Cache")]),
+            ("Pip", true, [Path.Combine(Local, @"pip\cache")]),
+            ("Gradle", false, [Path.Combine(Profile, @".gradle\caches")]),
+            ("VisualStudio", false, [Path.Combine(Local, @"Microsoft\VisualStudio\Packages")]),
         ];
-        foreach (var (name, desc, info, paths) in caches)
-            yield return new CleanupItem { Group = "Entwicklung", Name = name, Description = desc, Info = info, Glyph = "\uE943", Paths = [.. paths] };
+        foreach (var (key, info, paths) in caches)
+            yield return new CleanupItem
+            {
+                Id = "dev:" + key, GroupKey = "dev", Name = Loc.T("Clean." + key), Description = Loc.T("Clean." + key + "Desc"),
+                Info = info ? Loc.T("Clean." + key + "Info") : null, Glyph = "\uE943", Paths = [.. paths],
+            };
     }
-
-    private const string NuGetInfo =
-        "Was ist das?\n" +
-        "Der globale Paketordner von NuGet (%USERPROFILE%\\.nuget\\packages) und dessen HTTP-Cache. Jedes .NET-Projekt " +
-        "auf diesem Rechner holt seine Pakete von hier, statt sie neu herunterzuladen. Von jedem Paket liegt jede je " +
-        "benutzte Version daneben – darum wächst der Ordner über die Jahre stark.\n\n" +
-        "Was passiert beim Löschen?\n" +
-        "Nichts geht verloren: Beim nächsten Build oder „dotnet restore“ lädt NuGet die benötigten Pakete erneut von " +
-        "nuget.org bzw. den eingetragenen Feeds.\n\n" +
-        "Risiken\n" +
-        "• Der erste Build danach dauert länger und braucht Internet.\n" +
-        "• Ohne Netz (unterwegs, VPN aus) bauen Projekte erst wieder, wenn die Feeds erreichbar sind.\n" +
-        "• Pakete aus internen Feeds, die es dort nicht mehr gibt, lassen sich nicht wiederherstellen.\n" +
-        "• Läuft gerade Visual Studio oder ein Build, bleiben gesperrte Dateien stehen.\n\n" +
-        "Gleichwertig: „dotnet nuget locals all --clear“.";
-
-    private const string NpmInfo =
-        "Was ist das?\n" +
-        "Der Zwischenspeicher von npm (%LOCALAPPDATA%\\npm-cache). npm legt hier jedes heruntergeladene Paketarchiv ab, " +
-        "damit „npm install“ es nicht erneut laden muss. Die node_modules-Ordner der Projekte sind davon getrennt und " +
-        "bleiben unberührt.\n\n" +
-        "Was passiert beim Löschen?\n" +
-        "npm lädt Pakete beim nächsten „npm install“ wieder aus der Registry. Schon installierte Projekte laufen weiter.\n\n" +
-        "Risiken\n" +
-        "• Installationen danach sind langsamer und brauchen Internet.\n" +
-        "• „npm install --offline“ geht erst wieder, wenn der Cache neu gefüllt ist.\n" +
-        "• Auch Werkzeuge, die über npx laufen, werden neu geladen.\n\n" +
-        "Gleichwertig: „npm cache clean --force“.";
-
-    private const string PipInfo =
-        "Was ist das?\n" +
-        "Der Zwischenspeicher von pip (%LOCALAPPDATA%\\pip\\cache): heruntergeladene Python-Pakete und lokal gebaute " +
-        "Wheels. Installierte Pakete in Python oder in virtuellen Umgebungen liegen woanders und bleiben unberührt.\n\n" +
-        "Was passiert beim Löschen?\n" +
-        "pip lädt Pakete beim nächsten „pip install“ wieder von PyPI bzw. dem eingetragenen Index.\n\n" +
-        "Risiken\n" +
-        "• Pakete ohne fertiges Wheel (C-Erweiterungen) werden neu übersetzt – das kann Minuten dauern und einen " +
-        "Compiler verlangen.\n" +
-        "• Ohne Internet lassen sich keine neuen Umgebungen aufsetzen.\n\n" +
-        "Gleichwertig: „pip cache purge“.";
 
     private static IEnumerable<CleanupItem> WslDisks()
     {
@@ -329,14 +296,12 @@ public static class Cleanup
         foreach (var d in disks)
             yield return new CleanupItem
             {
-                Group = "WSL", Name = $"{d.Distro} – virtuelle Festplatte", Glyph = "", Kind = CleanupKind.Hint, Wsl = d,
+                Id = "wsl:" + d.Distro, GroupKey = "wsl", Name = Loc.F("Clean.WslDisk", d.Distro), Glyph = "\uE756", Kind = CleanupKind.Hint, Wsl = d,
                 Paths = [d.VhdPath],
-                Description = d.IsSparse
-                    ? "Sparse ist an: Was Linux freigibt, gibt das Abbild von selbst an Windows zurück."
-                    : "Sparse ist aus: Das Abbild wächst, schrumpft aber nie von selbst – in Linux gelöschte Dateien belegen unter Windows weiter Platz.",
+                Description = Loc.T(d.IsSparse ? "Clean.WslSparseOn" : "Clean.WslSparseOff"),
                 Info = Wsl.Info,
-                ActionLabel = "Komprimieren …",
-                ActionLabel2 = d.IsSparse ? "Sparse ausschalten …" : "Sparse einschalten …",
+                ActionLabel = Loc.T("Clean.WslCompact"),
+                ActionLabel2 = Loc.T(d.IsSparse ? "Clean.WslSparseDisable" : "Clean.WslSparseEnable"),
             };
     }
 
@@ -346,33 +311,33 @@ public static class Cleanup
         if (Directory.Exists(downloads))
             yield return new CleanupItem
             {
-                Group = "Selbst prüfen", Name = "Downloads", Glyph = "\uE896", Kind = CleanupKind.Hint, Paths = [downloads],
-                Description = "Installer und Archive bleiben hier oft liegen, lange nachdem sie gebraucht wurden.",
-                ActionLabel = "Im Baum ansehen",
+                Id = "downloads", GroupKey = "hints", Name = Loc.T("Clean.Downloads"), Glyph = "\uE896", Kind = CleanupKind.Hint, Paths = [downloads],
+                Description = Loc.T("Clean.DownloadsDesc"),
+                ActionLabel = Loc.T("Clean.ShowInTree"),
             };
 
         var system = Path.GetPathRoot(WinDir) ?? @"C:\";
         var hiberfil = Path.Combine(system, "hiberfil.sys");
         yield return new CleanupItem
         {
-            Group = "Selbst prüfen", Name = "Ruhezustandsdatei (hiberfil.sys)", Glyph = "\uE708", Kind = CleanupKind.Hint, Paths = [hiberfil],
-            Description = "So groß wie ein guter Teil des Arbeitsspeichers. Wer Ruhezustand und Schnellstart nicht braucht, schaltet sie als Administrator mit „powercfg /hibernate off“ ab.",
+            Id = "hiberfil", GroupKey = "hints", Name = Loc.T("Clean.Hiberfil"), Glyph = "\uE708", Kind = CleanupKind.Hint, Paths = [hiberfil],
+            Description = Loc.T("Clean.HiberfilDesc"),
         };
 
         var windowsOld = Path.Combine(system, "Windows.old");
         if (Directory.Exists(windowsOld))
             yield return new CleanupItem
             {
-                Group = "Selbst prüfen", Name = "Vorherige Windows-Installation", Glyph = "\uE7F8", Kind = CleanupKind.Hint, Paths = [windowsOld],
-                Description = "Windows.old erlaubt die Rückkehr zur alten Version. Entfernen über die Windows-Einstellungen unter Speicher › Temporäre Dateien.",
-                ActionLabel = "Einstellungen öffnen", Action = () => Open("ms-settings:storagesense"),
+                Id = "windowsold", GroupKey = "hints", Name = Loc.T("Clean.WindowsOld"), Glyph = "\uE7F8", Kind = CleanupKind.Hint, Paths = [windowsOld],
+                Description = Loc.T("Clean.WindowsOldDesc"),
+                ActionLabel = Loc.T("Clean.OpenSettings"), Action = () => Open("ms-settings:storagesense"),
             };
 
         yield return new CleanupItem
         {
-            Group = "Selbst prüfen", Name = "Speicheroptimierung von Windows", Glyph = "\uE713", Kind = CleanupKind.Hint,
-            Description = "Windows kann temporäre Dateien, Papierkorb und Downloads regelmäßig selbst aufräumen.",
-            ActionLabel = "Einstellungen öffnen", Action = () => Open("ms-settings:storagesense"),
+            Id = "storagesense", GroupKey = "hints", Name = Loc.T("Clean.StorageSense"), Glyph = "\uE713", Kind = CleanupKind.Hint,
+            Description = Loc.T("Clean.StorageSenseDesc"),
+            ActionLabel = Loc.T("Clean.OpenSettings"), Action = () => Open("ms-settings:storagesense"),
         };
     }
 
@@ -430,10 +395,10 @@ public static class Cleanup
         var notes = new List<string>();
         var running = item.Processes.Any(n => Process.GetProcessesByName(n).Length > 0);
         item.Blocked = running;
-        if (running) notes.Add($"{item.ProcessLabel ?? "Das Programm"} läuft – bitte schließen und „Neu prüfen“.");
-        if (item.NeedsAdmin && !IsAdmin) notes.Add("Teils nur mit Adminrechten – ohne werden nur erreichbare Dateien gezählt und gelöscht.");
-        if (item.Kind == CleanupKind.Hint && item.Name.StartsWith("Ruhezustand", StringComparison.Ordinal) && size == 0)
-            notes.Add("Ruhezustand ist abgeschaltet – hier gibt es nichts zu holen.");
+        if (running) notes.Add(Loc.F("Clean.NoteRunning", item.ProcessLabel ?? Loc.T("Clean.TheProgram")));
+        if (item.NeedsAdmin && !IsAdmin) notes.Add(Loc.T("Clean.NoteAdmin"));
+        if (item.Kind == CleanupKind.Hint && item.Id == "hiberfil" && size == 0)
+            notes.Add(Loc.T("Clean.NoteHibernateOff"));
         item.Count = count;
         item.Size = size;
         item.Note = string.Join(" ", notes);

@@ -22,6 +22,9 @@ public sealed class DeleteProgress
 /// <summary>Loeschen: in den Papierkorb, endgueltig, oder den Inhalt eines Ordners leeren.</summary>
 public static class Deleter
 {
+    /// <summary>Interne Markierung fuer einen abgebrochenen Vorgang - nie anzeigen, sondern uebersetzen.</summary>
+    public const string CanceledMarker = "abgebrochen";
+
     public sealed record Result(long FreedBytes, long Deleted, long Skipped, string? FirstError)
     {
         public static readonly Result Empty = new(0, 0, 0, null);
@@ -59,9 +62,9 @@ public static class Deleter
     {
         var full = Normalize(path);
         if (Path.GetPathRoot(full)?.TrimEnd('\\').Equals(full, StringComparison.OrdinalIgnoreCase) == true)
-            return "Ein ganzes Laufwerk wird nicht gelöscht.";
+            return Loc.T("Delete.RefuseDrive");
         if (Protected.Contains(full, StringComparer.OrdinalIgnoreCase))
-            return "Das ist ein Systemordner von Windows oder deines Profils. Er wird nicht gelöscht.";
+            return Loc.T("Delete.RefuseSystem");
         return null;
     }
 
@@ -112,7 +115,7 @@ public static class Deleter
         };
         var rc = SHFileOperationW(ref op);
         if (op.fAnyOperationsAborted) return (false, true, null);
-        return rc == 0 ? (true, false, null) : (false, false, $"Windows meldet Fehler 0x{rc:X}");
+        return rc == 0 ? (true, false, null) : (false, false, Loc.F("Delete.WindowsError", $"0x{rc:X}"));
     }
 
     // ---------- Endgueltig ----------
@@ -227,6 +230,6 @@ public static class Deleter
         var (size, items) = RecycleBinSize();
         const uint NoConfirmation = 1, NoProgressUi = 2, NoSound = 4;
         var rc = SHEmptyRecycleBinW(IntPtr.Zero, null, NoConfirmation | NoProgressUi | NoSound);
-        return rc == 0 || items == 0 ? new Result(size, items, 0, null) : new Result(0, 0, items, $"Papierkorb: Fehler 0x{rc:X}");
+        return rc == 0 || items == 0 ? new Result(size, items, 0, null) : new Result(0, 0, items, Loc.F("Delete.RecycleBinError", $"0x{rc:X}"));
     }
 }

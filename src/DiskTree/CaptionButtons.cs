@@ -39,9 +39,9 @@ public sealed class CaptionButtons : StackPanel
         VerticalAlignment = VerticalAlignment.Top;
         WindowChrome.SetIsHitTestVisibleInChrome(this, true);
 
-        _min = Make("", "Minimieren", false, (_, _) => SystemCommands.MinimizeWindow(_window!));
-        _max = Make("", "Maximieren", false, (_, _) => ToggleMax());
-        _close = Make("", "Schließen", true, (_, _) => SystemCommands.CloseWindow(_window!));
+        _min = Make("", Loc.T("Caption.Minimize"), false, (_, _) => SystemCommands.MinimizeWindow(_window!));
+        _max = Make("", Loc.T("Caption.Maximize"), false, (_, _) => ToggleMax());
+        _close = Make("", Loc.T("Caption.Close"), true, (_, _) => SystemCommands.CloseWindow(_window!));
         Children.Add(_min);
         Children.Add(_max);
         Children.Add(_close);
@@ -125,7 +125,7 @@ public sealed class CaptionButtons : StackPanel
     {
         var maximized = _window!.WindowState == WindowState.Maximized;
         ((TextBlock)_max.Content).Text = maximized ? "" : "";
-        _max.ToolTip = maximized ? "Verkleinern" : "Maximieren";
+        _max.ToolTip = Loc.T(maximized ? "Caption.Restore" : "Caption.Maximize");
         // Maximiert ragt das Fenster um den Rahmen ueber den Bildschirm hinaus
         if (_window.Content is FrameworkElement root)
             root.Margin = maximized ? new Thickness(7) : new Thickness(0);

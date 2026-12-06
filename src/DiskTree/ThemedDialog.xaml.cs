@@ -73,9 +73,9 @@ public partial class ThemedDialog : Window
 
     /// <summary>Frage mit zwei Knoepfen. true, wenn bestaetigt.</summary>
     public static bool Confirm(Window owner, string title, string message, string? detail, string confirm,
-                               string cancel = "Abbrechen", DialogTone tone = DialogTone.Question)
+                               string? cancel = null, DialogTone tone = DialogTone.Question)
     {
-        var d = new ThemedDialog(title, message, detail, confirm, cancel, tone) { Owner = owner };
+        var d = new ThemedDialog(title, message, detail, confirm, cancel ?? Loc.T("Common.Cancel"), tone) { Owner = owner };
         d.ShowDialog();
         return d._confirmed;
     }
@@ -83,7 +83,7 @@ public partial class ThemedDialog : Window
     /// <summary>Hinweis mit einem Knopf.</summary>
     public static void Show(Window owner, string title, string message, string? detail = null, DialogTone tone = DialogTone.Info)
     {
-        var d = new ThemedDialog(title, message, detail, "OK", null, tone) { Owner = owner };
+        var d = new ThemedDialog(title, message, detail, Loc.T("Common.Ok"), null, tone) { Owner = owner };
         d.ShowDialog();
     }
 }

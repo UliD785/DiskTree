@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,17 +47,74 @@ public partial class MainWindow : Window
 
     // ---------- Darstellung ----------
 
-    private static readonly string[] ThemeOrder = ["System", "Light", "Dark"];
+    private string _theme = "System";
 
-    private void Theme_Click(object sender, RoutedEventArgs e)
+    /// <summary>Zahnrad: Untermenues fuer Darstellung und Sprache, dazu Info.</summary>
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var current = Application.Current.ThemeMode.Value ?? "System";
-        var next = ThemeOrder[(Array.IndexOf(ThemeOrder, current) + 1) % ThemeOrder.Length];
-        ApplyTheme(next);
+        var menu = new ContextMenu { PlacementTarget = SettingsButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+
+        var theme = new MenuItem { Header = Loc.T("Settings.Theme"), Icon = MenuGlyph("") };
+        foreach (var (mode, key, glyph) in new[] { ("System", "Settings.ThemeSystem", ""), ("Light", "Settings.ThemeLight", ""), ("Dark", "Settings.ThemeDark", "") })
+        {
+            var item = new MenuItem { Header = Loc.T(key), IsCheckable = true, IsChecked = _theme == mode, Icon = MenuGlyph(glyph) };
+            item.Click += (_, _) => { ApplyTheme(mode); SaveThemeSetting(mode); };
+            theme.Items.Add(item);
+        }
+
+        var language = new MenuItem { Header = Loc.T("Settings.Language"), Icon = MenuGlyph("") };
+        var systemName = Loc.Languages.First(l => l.Code == Loc.SystemLanguage).Name;
+        var sys = new MenuItem { Header = Loc.F("Settings.LanguageSystem", systemName), IsCheckable = true, IsChecked = Loc.Instance.Preference == "" };
+        sys.Click += (_, _) => SetLanguage("");
+        language.Items.Add(sys);
+        language.Items.Add(new Separator());
+        foreach (var (code, name) in Loc.Languages)
+        {
+            var item = new MenuItem { Header = name, IsCheckable = true, IsChecked = Loc.Instance.Preference == code };
+            item.Click += (_, _) => SetLanguage(code);
+            language.Items.Add(item);
+        }
+
+        var about = new MenuItem { Header = Loc.T("Settings.About"), Icon = MenuGlyph("") };
+        about.Click += About_Click;
+
+        menu.Items.Add(theme);
+        menu.Items.Add(language);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(about);
+        menu.IsOpen = true;
+    }
+
+    private static TextBlock MenuGlyph(string glyph) =>
+        new() { Text = glyph, FontFamily = (System.Windows.Media.FontFamily)Application.Current.FindResource("Icons"), FontSize = 14 };
+
+    private void SetLanguage(string preference)
+    {
+        Loc.Instance.Set(preference);
+        Loc.SavePreference(preference);
+        Relocalize();
+    }
+
+    /// <summary>Texte, die der Code gesetzt hat, in der neuen Sprache neu erzeugen.</summary>
+    private void Relocalize()
+    {
+        RefreshDrives();
+        if (_root is not null)
+        {
+            var selected = (Tree.SelectedItem as NodeViewModel)?.Node.FullPath;
+            ShowTree(CollectExpanded(), selected);
+            ShowDriveUsage(_root.FullPath, _root);
+        }
+        else ClearSelectionPanel();
+        if (_cts is null) SetStatus("", Loc.T("Main.Ready"));
+    }
+
+    private void SaveThemeSetting(string mode)
+    {
         try
         {
             Directory.CreateDirectory(SettingsDir);
-            File.WriteAllText(Path.Combine(SettingsDir, "theme.txt"), next);
+            File.WriteAllText(Path.Combine(SettingsDir, "theme.txt"), mode);
         }
         catch (IOException) { /* Einstellung ist Bequemlichkeit */ }
         catch (UnauthorizedAccessException) { }
@@ -65,17 +122,12 @@ public partial class MainWindow : Window
 
     private void ApplyTheme(string mode)
     {
-        Application.Current.ThemeMode = mode switch
+        _theme = mode is "Light" or "Dark" ? mode : "System";
+        Application.Current.ThemeMode = _theme switch
         {
             "Light" => ThemeMode.Light,
             "Dark" => ThemeMode.Dark,
             _ => ThemeMode.System,
-        };
-        (ThemeGlyph.Text, ThemeButton.ToolTip) = mode switch
-        {
-            "Light" => ("\uE706", "Darstellung: Hell – klicken für Dunkel"),
-            "Dark" => ("\uE708", "Darstellung: Dunkel – klicken für System"),
-            _ => ("\uE790", "Darstellung: wie Windows – klicken für Hell"),
         };
     }
 
@@ -103,7 +155,7 @@ public partial class MainWindow : Window
 
         if (w.FreedBytes > 0)
         {
-            SetStatus("", $"Aufgeräumt: {Fmt.Size(w.FreedBytes)} freigegeben. Neu scannen zeigt den aktuellen Stand im Baum.");
+            SetStatus("", Loc.F("Main.CleanedUp", Fmt.Size(w.FreedBytes)));
             if (_root is not null) ShowDriveUsage(_root.FullPath, _root);
             else RefreshDrives();
         }
@@ -150,7 +202,7 @@ public partial class MainWindow : Window
                 var used = d.TotalSize - d.TotalFreeSpace;
                 items.Add(new DriveItem(d.RootDirectory.FullName,
                     $"{label} ({d.Name.TrimEnd('\\')})",
-                    $"{Fmt.Size(d.AvailableFreeSpace)} frei von {Fmt.Size(d.TotalSize)}",
+                    Loc.F("Main.FreeOf", Fmt.Size(d.AvailableFreeSpace), Fmt.Size(d.TotalSize)),
                     d.TotalSize == 0 ? 0 : (double)used / d.TotalSize,
                     ShellIcons.ForPath(d.RootDirectory.FullName)));
             }
@@ -161,11 +213,11 @@ public partial class MainWindow : Window
 
     private static string DriveTypeName(DriveType t) => t switch
     {
-        DriveType.Fixed => "Lokaler Datenträger",
-        DriveType.Removable => "Wechseldatenträger",
-        DriveType.Network => "Netzlaufwerk",
-        DriveType.CDRom => "Optisches Laufwerk",
-        _ => "Laufwerk",
+        DriveType.Fixed => Loc.T("Drive.Fixed"),
+        DriveType.Removable => Loc.T("Drive.Removable"),
+        DriveType.Network => Loc.T("Drive.Network"),
+        DriveType.CDRom => Loc.T("Drive.CdRom"),
+        _ => Loc.T("Drive.Other"),
     };
 
     private void SelectPath(string path)
@@ -184,7 +236,7 @@ public partial class MainWindow : Window
 
     private void Browse_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Ordner zum Scannen wählen" };
+        var dlg = new OpenFolderDialog { Title = Loc.T("Main.PickFolderTitle") };
         if (dlg.ShowDialog(this) == true)
             SelectPath(dlg.FolderName);
     }
@@ -217,10 +269,10 @@ public partial class MainWindow : Window
             _root = await Task.Run(() => scanner.Scan(path, ct), ct);
             ShowTree(null, null);
             ShowDriveUsage(path, _root);
-            SetStatus("\uE73E", Summary(scanner, "Fertig"));
+            SetStatus("\uE73E", Summary(scanner, Loc.T("Main.Done")));
         }
-        catch (OperationCanceledException) { SetStatus("\uE711", "Abgebrochen."); }
-        catch (Exception ex) { SetStatus("\uE783", "Fehler: " + ex.Message); }
+        catch (OperationCanceledException) { SetStatus("\uE711", Loc.T("Main.Canceled")); }
+        catch (Exception ex) { SetStatus("\uE783", Loc.F("Main.Error", ex.Message)); }
         finally
         {
             SetBusy(false);
@@ -232,7 +284,7 @@ public partial class MainWindow : Window
     private async void RescanSelected_Click(object sender, RoutedEventArgs e)
     {
         if (_cts is not null || Tree.SelectedItem is not NodeViewModel vm || !vm.IsDirectory) return;
-        await RescanNode(vm.Node, "Neu gescannt: ");
+        await RescanNode(vm.Node, Loc.T("Main.Rescanned"));
     }
 
     /// <summary>Scannt einen Ordner neu und setzt ihn in den bestehenden Baum ein.</summary>
@@ -259,10 +311,10 @@ public partial class MainWindow : Window
 
             ShowTree(expanded, path);
             ShowDriveUsage(_root!.FullPath, _root);
-            SetStatus("\uE73E", Summary(scanner, statusPrefix + path));
+            SetStatus("\uE73E", Summary(scanner, statusPrefix + " " + path));
         }
-        catch (OperationCanceledException) { SetStatus("\uE711", "Abgebrochen."); }
-        catch (Exception ex) { SetStatus("\uE783", "Fehler: " + ex.Message); }
+        catch (OperationCanceledException) { SetStatus("\uE711", Loc.T("Main.Canceled")); }
+        catch (Exception ex) { SetStatus("\uE783", Loc.F("Main.Error", ex.Message)); }
         finally
         {
             SetBusy(false);
@@ -328,26 +380,26 @@ public partial class MainWindow : Window
 
         if (node.Parent is null)
         {
-            ThemedDialog.Show(this, "Nicht löschbar", "Den gescannten Ordner selbst löscht DiskTree nicht – bitte einen Eintrag darin wählen.");
+            ThemedDialog.Show(this, Loc.T("Del.NotDeletableTitle"), Loc.T("Del.NotDeletableRoot"));
             return;
         }
         if (Deleter.Refusal(path) is { } why)
         {
-            ThemedDialog.Show(this, "Löschen nicht möglich", why, path, DialogTone.Warning);
+            ThemedDialog.Show(this, Loc.T("Del.ImpossibleTitle"), why, path, DialogTone.Warning);
             return;
         }
 
         var what = node.IsDirectory
-            ? $"Ordner mit {Fmt.Count(node.FileCount)} Dateien und {Fmt.Count(node.FolderCount)} Unterordnern, {Fmt.Size(node.Size)}."
-            : $"Datei, {Fmt.Size(node.Size)}.";
-        if (node.IsLink) what = "Verknüpfung – gelöscht wird nur der Link, nicht sein Ziel.";
-        var message = what + (permanent ? " Das lässt sich nicht rückgängig machen." : " Wiederherstellen geht über den Papierkorb.");
+            ? Loc.F("Del.WhatFolder", Fmt.Count(node.FileCount), Fmt.Count(node.FolderCount), Fmt.Size(node.Size))
+            : Loc.F("Del.WhatFile", Fmt.Size(node.Size));
+        if (node.IsLink) what = Loc.T("Del.WhatLink");
+        var message = what + " " + Loc.T(permanent ? "Del.NoUndo" : "Del.Restorable");
         if (Deleter.IsSystemArea(path))
-            message += "\n\nAchtung: Das liegt in einem System- oder Programmordner. Programme oder Windows können danach Fehler zeigen.";
+            message += "\n\n" + Loc.T("Del.SystemWarning");
 
-        var title = permanent ? $"„{node.Name}“ endgültig löschen?" : $"„{node.Name}“ in den Papierkorb?";
+        var title = Loc.F(permanent ? "Del.TitlePermanent" : "Del.TitleRecycle", node.Name);
         var tone = permanent ? DialogTone.Danger : Deleter.IsSystemArea(path) ? DialogTone.Warning : DialogTone.Question;
-        if (!ThemedDialog.Confirm(this, title, message, path, permanent ? "Endgültig löschen" : "In den Papierkorb", "Abbrechen", tone))
+        if (!ThemedDialog.Confirm(this, title, message, path, Loc.T(permanent ? "Del.ButtonPermanent" : "Del.ButtonRecycle"), null, tone))
             return;
 
         var expanded = CollectExpanded();
@@ -355,13 +407,13 @@ public partial class MainWindow : Window
         long skipped = 0;
         if (permanent)
         {
-            SetStatus("", "Lösche " + path + " …");
+            SetStatus("", Loc.F("Del.Deleting", path));
             var progress = new DeleteProgress { Stage = node.Name };
             try
             {
-                var r = ProgressDialog.Run(this, "Lösche", node.Size, progress,
+                var r = ProgressDialog.Run(this, Loc.T("Del.ProgressTitle"), node.Size, progress,
                     ct => Deleter.DeletePermanently(path, ct, progress),
-                    canceledResult: new Deleter.Result(progress.Bytes, progress.Files, progress.SkippedFiles, "abgebrochen"));
+                    canceledResult: new Deleter.Result(progress.Bytes, progress.Files, progress.SkippedFiles, Deleter.CanceledMarker));
                 skipped = Math.Max(r.Skipped, progress.SkippedFiles);
                 error = r.FirstError;
             }
@@ -372,7 +424,7 @@ public partial class MainWindow : Window
             // Auf dem UI-Thread: Windows zeigt dabei seinen eigenen Fortschritt und seine Rueckfragen.
             var owner = new System.Windows.Interop.WindowInteropHelper(this).Handle;
             var (ok, aborted, err) = Deleter.ToRecycleBin(path, owner);
-            if (aborted) error = "abgebrochen";
+            if (aborted) error = Deleter.CanceledMarker;
             else if (!ok) error = err;
         }
 
@@ -386,21 +438,22 @@ public partial class MainWindow : Window
                        node.IsDirectory ? -(node.FolderCount + 1) : 0);
             ShowTree(expanded, parent.FullPath);
             ShowDriveUsage(_root!.FullPath, _root);
-            SetStatus("", (permanent ? "Gelöscht: " : "In den Papierkorb: ") + $"{path} ({Fmt.Size(node.Size)})");
+            SetStatus("", Loc.F(permanent ? "Del.Deleted" : "Del.Recycled", path, Fmt.Size(node.Size)));
         }
         else if (node.IsDirectory)
         {
             // Teilweise geloescht (gesperrte Dateien) - den Rest neu einlesen
-            await RescanNode(node, "Nicht alles gelöscht, neu eingelesen: ");
-            SetStatus("", $"Nicht alles gelöscht ({Fmt.Count(skipped)} Dateien in Verwendung oder ohne Recht): {error ?? path}");
+            await RescanNode(node, Loc.T("Del.PartialRescanned"));
+            SetStatus("", Loc.F("Del.Partial", Fmt.Count(skipped), ErrorText(error) ?? path));
         }
         else
         {
-            SetStatus("", "Nicht gelöscht: " + (error ?? path));
+            SetStatus("", Loc.F("Del.NotDeleted", ErrorText(error) ?? path));
         }
     }
 
-    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..];
+    /// <summary>"abgebrochen" ist eine interne Markierung, kein Anzeigetext.</summary>
+    private static string? ErrorText(string? error) => error == Deleter.CanceledMarker ? Loc.T("Common.Canceled") : error;
 
     // ---------- Umschalten Groesse / Belegt ----------
 
@@ -480,15 +533,15 @@ public partial class MainWindow : Window
     private void ShowProgress()
     {
         if (_scanner is null) return;
-        SetStatus("\uE895", $"Scanne … {Fmt.Count(_scanner.Files)} Dateien · {Fmt.Count(_scanner.Folders)} Ordner · " +
-                            $"{Fmt.Size(_scanner.Bytes)} · {_watch.Elapsed:mm\\:ss} · {_scanner.Current}");
+        SetStatus("\uE895", Loc.F("Main.Scanning", Fmt.Count(_scanner.Files), Fmt.Count(_scanner.Folders),
+                            Fmt.Size(_scanner.Bytes), $"{_watch.Elapsed:mm\\:ss}", _scanner.Current));
     }
 
     private string Summary(Scanner s, string prefix)
     {
-        var denied = s.Denied > 0 ? $" · {Fmt.Count(s.Denied)} Ordner ohne Zugriff" : "";
-        return $"{prefix}: {Fmt.Count(s.Files)} Dateien, {Fmt.Count(s.Folders)} Ordner, {Fmt.Size(s.Bytes)} " +
-               $"(belegt {Fmt.Size(s.AllocatedBytes)}) in {_watch.Elapsed.TotalSeconds:N1} s{denied}";
+        var denied = s.Denied > 0 ? " · " + Loc.F("Main.Denied", Fmt.Count(s.Denied)) : "";
+        return Loc.F("Main.Summary", prefix, Fmt.Count(s.Files), Fmt.Count(s.Folders), Fmt.Size(s.Bytes),
+               Fmt.Size(s.AllocatedBytes), _watch.Elapsed.TotalSeconds.ToString("N1", Loc.Instance.Culture)) + denied;
     }
 
     private void ShowDriveUsage(string path, Node root)
@@ -500,7 +553,7 @@ public partial class MainWindow : Window
             var used = d.TotalSize - d.TotalFreeSpace;
             DriveIcon.Source = ShellIcons.ForPath(d.RootDirectory.FullName);
             DriveBar.Value = d.TotalSize == 0 ? 0 : (double)used / d.TotalSize;
-            DriveText.Text = $"Laufwerk {d.Name.TrimEnd('\\')}  ·  {Fmt.Size(used)} belegt  ·  {Fmt.Size(d.AvailableFreeSpace)} frei von {Fmt.Size(d.TotalSize)}";
+            DriveText.Text = Loc.F("Main.DriveUsage", d.Name.TrimEnd('\\'), Fmt.Size(used), Fmt.Size(d.AvailableFreeSpace), Fmt.Size(d.TotalSize));
             ScannedText.Text = Fmt.Size(root.Size);
             ScannedAllocText.Text = Fmt.Size(root.Allocated);
             DrivePanel.Visibility = Visibility.Visible;
@@ -531,8 +584,8 @@ public partial class MainWindow : Window
         SelIcon.Source = vm.Icon;
         SelName.Text = node.Parent is null ? node.Name : node.Name;
         SelInfo.Text = node.IsDirectory
-            ? $"{Fmt.Size(node.Size)} · belegt {Fmt.Size(node.Allocated)} · {Fmt.Count(node.FileCount)} Dateien · {Fmt.Count(node.FolderCount)} Ordner"
-            : $"{Fmt.Size(node.Size)} · belegt {Fmt.Size(node.Allocated)} · geändert {node.Modified:dd.MM.yyyy HH:mm}";
+            ? Loc.F("Sel.FolderInfo", Fmt.Size(node.Size), Fmt.Size(node.Allocated), Fmt.Count(node.FileCount), Fmt.Count(node.FolderCount))
+            : Loc.F("Sel.FileInfo", Fmt.Size(node.Size), Fmt.Size(node.Allocated), Fmt.Date(node.Modified));
         SelPath.Text = node.FullPath;
 
         var target = node.IsDirectory ? node : node.Parent ?? node;
@@ -545,9 +598,9 @@ public partial class MainWindow : Window
         // Symbole und Typnamen auf dem UI-Thread holen (Shell-Aufrufe brauchen STA).
         FilesList.ItemsSource = files.Select(f => new FileRow(
             ShellIcons.ForFile(f.Name), f.Name, Fmt.Size(f.Size), Fmt.Size(f.Allocated),
-            f.Parent?.FullPath ?? "", f.Modified.ToString("dd.MM.yyyy HH:mm"), f.FullPath, f)).ToList();
+            f.Parent?.FullPath ?? "", Fmt.Date(f.Modified), f.FullPath, f)).ToList();
         ExtList.ItemsSource = exts.Select(x => new ExtensionRow(
-            ShellIcons.ForFile("x" + (x.Extension == "(ohne)" ? "" : x.Extension)), x.Extension, ShellIcons.TypeNameOf(x.Extension),
+            ShellIcons.ForFile("x" + (x.Extension == "(ohne)" ? "" : x.Extension)), x.Extension == "(ohne)" ? Loc.T("Ext.None") : x.Extension, ShellIcons.TypeNameOf(x.Extension),
             Fmt.Size(x.Size), Fmt.Size(x.Allocated), Fmt.Count(x.Count), Fmt.Percent(x.Share),
             x.Share * NodeViewModel.BarWidth, metric == Metric.Allocated)).ToList();
     }
@@ -555,7 +608,7 @@ public partial class MainWindow : Window
     private void ClearSelectionPanel()
     {
         SelIcon.Source = null;
-        SelName.Text = "Keine Auswahl";
+        SelName.Text = Loc.T("Sel.None");
         SelInfo.Text = "";
         SelPath.Text = "";
         FilesList.ItemsSource = null;

@@ -51,7 +51,7 @@ public partial class ProgressDialog : Window
             ElapsedText.Text = $"{_watch.Elapsed:mm\\:ss}";
             return;
         }
-        AmountText.Text = _totalBytes > 0 ? $"{Fmt.Size(bytes)} von {Fmt.Size(_totalBytes)} freigegeben" : $"{Fmt.Size(bytes)} freigegeben";
+        AmountText.Text = _totalBytes > 0 ? Loc.F("Progress.FreedOf", Fmt.Size(bytes), Fmt.Size(_totalBytes)) : Loc.F("Progress.Freed", Fmt.Size(bytes));
         if (_totalBytes > 0)
         {
             var share = Math.Min(1, (double)bytes / _totalBytes);
@@ -59,9 +59,9 @@ public partial class ProgressDialog : Window
             PercentText.Text = Fmt.Percent(share);
         }
         var skipped = _progress.SkippedFiles;
-        CountText.Text = $"{Fmt.Count(_progress.Files)} Dateien gelöscht" + (skipped > 0 ? $" · {Fmt.Count(skipped)} in Verwendung, bleiben stehen" : "");
+        CountText.Text = Loc.F("Progress.FilesDeleted", Fmt.Count(_progress.Files)) + (skipped > 0 ? " · " + Loc.F("Progress.InUse", Fmt.Count(skipped)) : "");
         CurrentText.Text = _progress.Current;
-        ElapsedText.Text = $"{_watch.Elapsed:mm\\:ss}" + (_cts.IsCancellationRequested ? " · wird abgebrochen …" : "");
+        ElapsedText.Text = $"{_watch.Elapsed:mm\\:ss}" + (_cts.IsCancellationRequested ? " · " + Loc.T("Progress.Canceling") : "");
     }
 
     private void Cancel()
@@ -69,7 +69,7 @@ public partial class ProgressDialog : Window
         if (_cts.IsCancellationRequested) return;
         _cts.Cancel();
         CancelButton.IsEnabled = false;
-        CancelButton.Content = "Wird abgebrochen …";
+        CancelButton.Content = Loc.T("Progress.CancelingButton");
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancel();

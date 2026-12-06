@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:DiskTree"
-        Title="Info – DiskTree" Width="680" Height="760" MinWidth="520" MinHeight="480"
+        Title="{local:Tr About.WindowTitle}" Width="680" Height="760" MinWidth="520" MinHeight="480"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Icon="Assets/DiskTree.ico"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
 
@@ -21,7 +21,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
         </Style>
         <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
-            <Setter Property="Width" Value="110"/>
+            <Setter Property="Width" Value="150"/>
             <Setter Property="Margin" Value="0,0,12,0"/>
         </Style>
         <Style x:Key="Section" TargetType="TextBlock">
@@ -42,7 +42,7 @@
         <StackPanel Orientation="Horizontal" Margin="16,0,60,0" VerticalAlignment="Center">
             <Image Source="Assets/DiskTree.png" Width="18" Height="18" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
             <TextBlock Text="DiskTree" FontSize="12" VerticalAlignment="Center"/>
-            <TextBlock Text="  ·  Info" FontSize="12" VerticalAlignment="Center" Style="{StaticResource Secondary}"/>
+            <TextBlock Text="{local:Tr About.TitleSuffix}" FontSize="12" VerticalAlignment="Center" Style="{StaticResource Secondary}"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,4,24,8">
@@ -52,7 +52,7 @@
                     <Image Source="Assets/DiskTree.png" Width="64" Height="64" Margin="0,0,18,0" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="DiskTree" FontSize="28" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-                        <TextBlock Text="Speicherplatz als Baum – sehen, wo der Platz bleibt, und ihn freigeben." Style="{StaticResource Secondary}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{local:Tr About.Tagline}" Style="{StaticResource Secondary}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </DockPanel>
 
@@ -60,27 +60,27 @@
                 <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,20,0,0">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,6">
-                            <TextBlock Text="Version" Style="{StaticResource Label}"/>
+                            <TextBlock Text="{local:Tr About.Version}" Style="{StaticResource Label}"/>
                             <TextBlock x:Name="VersionText" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
                         </DockPanel>
                         <DockPanel Margin="0,0,0,6">
-                            <TextBlock Text="Hersteller" Style="{StaticResource Label}"/>
+                            <TextBlock Text="{local:Tr About.Manufacturer}" Style="{StaticResource Label}"/>
                             <TextBlock x:Name="ManufacturerText"/>
                         </DockPanel>
                         <DockPanel Margin="0,0,0,6">
-                            <TextBlock Text="Lizenz" Style="{StaticResource Label}"/>
+                            <TextBlock Text="{local:Tr About.License}" Style="{StaticResource Label}"/>
                             <TextBlock TextWrapping="Wrap">
-                                <Run Text="Open Source unter der MIT-Lizenz" FontWeight="SemiBold"/>
+                                <Run Text="{local:Tr About.LicenseName}" FontWeight="SemiBold"/>
                                 <LineBreak/>
-                                <Run Text="Freie Nutzung, Änderung und Weitergabe, auch kommerziell – solange der Copyright- und Lizenzhinweis erhalten bleibt. Ohne Gewähr." Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <Run Text="{local:Tr About.LicenseSummary}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             </TextBlock>
                         </DockPanel>
                         <DockPanel Margin="0,0,0,6">
-                            <TextBlock Text="Laufzeit" Style="{StaticResource Label}"/>
+                            <TextBlock Text="{local:Tr About.Runtime}" Style="{StaticResource Label}"/>
                             <TextBlock x:Name="RuntimeText"/>
                         </DockPanel>
                         <DockPanel>
-                            <TextBlock Text="Quellcode" Style="{StaticResource Label}"/>
+                            <TextBlock Text="{local:Tr About.Source}" Style="{StaticResource Label}"/>
                             <TextBlock>
                                 <Hyperlink NavigateUri="https://github.com/UliD785/DiskTree" RequestNavigate="Link_RequestNavigate">github.com/UliD785/DiskTree</Hyperlink>
                             </TextBlock>
@@ -89,7 +89,7 @@
                 </Border>
 
                 <!-- Dritte -->
-                <TextBlock Text="Komponenten Dritter" Style="{StaticResource Section}"/>
+                <TextBlock Text="{local:Tr About.ThirdParty}" Style="{StaticResource Section}"/>
                 <ItemsControl x:Name="ComponentsList">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:ThirdPartyComponent}">
@@ -116,15 +116,15 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <TextBlock Style="{StaticResource Secondary}" TextWrapping="Wrap" FontSize="12" Margin="2,0,0,0"
-                           Text="Namen von Browsern, Programmen und Diensten sind Marken ihrer Inhaber. DiskTree nennt sie nur, um deren Cache-Ordner zu bezeichnen, und steht mit keinem von ihnen in Verbindung."/>
+                           Text="{local:Tr About.Trademarks}"/>
 
                 <!-- Volltexte -->
-                <TextBlock Text="Lizenztexte" Style="{StaticResource Section}"/>
-                <Expander Header="MIT-Lizenz von DiskTree" Margin="0,0,0,8">
+                <TextBlock Text="{local:Tr About.LicenseTexts}" Style="{StaticResource Section}"/>
+                <Expander Header="{local:Tr About.LicenseOwn}" Margin="0,0,0,8">
                     <TextBox x:Name="LicenseBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11.5"
                              Margin="0,8,0,0" MaxHeight="320" VerticalScrollBarVisibility="Auto"/>
                 </Expander>
-                <Expander Header="Hinweise zu Komponenten Dritter (vollständig)">
+                <Expander Header="{local:Tr About.NoticesFull}">
                     <TextBox x:Name="NoticesBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11.5"
                              Margin="0,8,0,0" MaxHeight="420" VerticalScrollBarVisibility="Auto"/>
                 </Expander>
@@ -133,12 +133,12 @@
 
         <Border Grid.Row="2" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="24,12">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Schließen" MinWidth="110" IsCancel="True" IsDefault="True" Click="Close_Click"
+                <Button DockPanel.Dock="Right" Content="{local:Tr Common.Close}" MinWidth="110" IsCancel="True" IsDefault="True" Click="Close_Click"
                         Style="{DynamicResource AccentButtonStyle}"/>
-                <Button DockPanel.Dock="Left" Click="CopyInfo_Click" Style="{StaticResource CommandButton}" ToolTip="Version und Laufzeit für Fehlermeldungen kopieren">
+                <Button DockPanel.Dock="Left" Click="CopyInfo_Click" Style="{StaticResource CommandButton}" ToolTip="{local:Tr About.CopyTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8C8;" Style="{StaticResource DlgGlyph}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Versionsinfo kopieren"/>
+                        <TextBlock Text="{local:Tr About.Copy}"/>
                     </StackPanel>
                 </Button>
                 <TextBlock x:Name="CopyrightText" VerticalAlignment="Center" Margin="12,0" FontSize="12" Style="{StaticResource Secondary}"/>

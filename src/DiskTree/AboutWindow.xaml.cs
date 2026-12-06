@@ -14,19 +14,19 @@ public sealed record ThirdPartyComponent(string Name, string Usage, string Licen
 public partial class AboutWindow : Window
 {
     /// <summary>Muss zu THIRD-PARTY-NOTICES.txt passen.</summary>
-    public static readonly ThirdPartyComponent[] Components =
+    public static ThirdPartyComponent[] Components() =>
     [
         new(".NET 10 Desktop Runtime (WPF)",
-            "Laufzeit und Oberfläche einschließlich Fluent-Design. Nicht mitgeliefert – das Setup lädt bei Bedarf das Originalpaket von Microsoft. DiskTree.exe enthält den .NET-Programmstarter.",
+            Loc.T("About.DotNetUsage"),
             "MIT", "Copyright (c) .NET Foundation and Contributors", "https://github.com/dotnet/wpf"),
         new("WiX Toolset 5.0.2",
-            "Baut MSI und Setup. Burn-Engine, Standard-Setupoberfläche und .NET-Prüfung stecken im Setup bzw. MSI, unverändert. Quellcode unter der Adresse (Tag v5.0.2).",
+            Loc.T("About.WixUsage"),
             "MS-RL", "Copyright (c) .NET Foundation and contributors", "https://github.com/wixtoolset/wix"),
         new("Segoe Fluent Icons, Segoe UI Variable",
-            "Symbole und Schrift. Teil von Windows, werden nur benutzt und nicht weitergegeben.",
+            Loc.T("About.FontsUsage"),
             "Windows", "Microsoft Corporation", "https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font"),
         new("WSL (wsl.exe), diskpart",
-            "Werden für Sparse und Komprimieren aufgerufen, nicht ausgeliefert.",
+            Loc.T("About.WslUsage"),
             "Windows", "Microsoft Corporation", "https://learn.microsoft.com/windows/wsl/"),
     ];
 
@@ -40,7 +40,7 @@ public partial class AboutWindow : Window
         ManufacturerText.Text = Manufacturer;
         RuntimeText.Text = $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.OSArchitecture} · {Environment.OSVersion.VersionString}";
         CopyrightText.Text = $"© 2026 {Manufacturer}";
-        ComponentsList.ItemsSource = Components;
+        ComponentsList.ItemsSource = Components();
         LicenseBox.Text = ReadResource(asm, "LICENSE.txt");
         NoticesBox.Text = ReadResource(asm, "THIRD-PARTY-NOTICES.txt");
     }
@@ -52,13 +52,13 @@ public partial class AboutWindow : Window
         var plus = info.IndexOf('+');
         if (plus < 0) return info;
         var sha = info[(plus + 1)..];
-        return $"{info[..plus]} (Build {sha[..Math.Min(7, sha.Length)]})";
+        return Loc.F("About.VersionBuild", info[..plus], sha[..Math.Min(7, sha.Length)]);
     }
 
     private static string ReadResource(Assembly asm, string name)
     {
         using var s = asm.GetManifestResourceStream(name);
-        if (s is null) return "(nicht gefunden)";
+        if (s is null) return Loc.T("About.NotFound");
         using var r = new StreamReader(s);
         return r.ReadToEnd();
     }

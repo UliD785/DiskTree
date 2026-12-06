@@ -11,6 +11,9 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
 - Größte Dateien und Platz je Dateityp für den gewählten Ordner
 - Paralleler Scan über alle Ebenen (C:\ mit rund 1 Mio. Dateien in etwa 10–12 s)
 - Fluent-Design mit Hell, Dunkel oder wie Windows; Symbole aus dem Explorer
+- **Sprachen**: Deutsch, Englisch, Spanisch, Französisch, Italienisch – standardmäßig wie die
+  Windows-Anzeigesprache (sonst Englisch), umschaltbar im Zahnrad-Menü der Titelleiste
+  (dort auch Darstellung und Info). Zahlen, Datum und Einheiten folgen der gewählten Sprache.
 - Kontextmenü: im Explorer zeigen, Pfad kopieren, Ordner neu scannen
 - **Löschen** im Kontextmenü von Baum und Dateiliste: in den Papierkorb (`Entf`) oder endgültig
   (`Umschalt+Entf`), Ordner samt Inhalt, immer mit Rückfrage. Laufwerkswurzeln, Windows,
@@ -59,7 +62,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.3.0
+.\build-msi.ps1 -Version 1.4.0
 ```
 
 Ergebnis: `artifacts\DiskTree-Setup-<Version>.exe` und `artifacts\DiskTree-<Version>-x64.msi`.
@@ -79,6 +82,7 @@ dotnet run --project tools\IconGen -- src\DiskTree\Assets
 | Pfad | Inhalt |
 |---|---|
 | `src/DiskTree` | WPF-App (.NET 10) |
+| `src/DiskTree/Strings*.cs` | Texte je Sprache; Quelle ist `StringsDe.cs`, neue Schlüssel dort zuerst |
 | `installer` | WiX-Projekt für das MSI |
 | `bundle` | WiX-Bundle für das Setup mit .NET-Runtime |
 | `tools/IconGen` | erzeugt `DiskTree.ico` und `DiskTree.png` |

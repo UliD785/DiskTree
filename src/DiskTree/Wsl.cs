@@ -19,27 +19,7 @@ public sealed record WslEstimate(long? Reclaimable, string Text);
 /// </summary>
 public static class Wsl
 {
-    public const string Info =
-        "Was ist das?\n" +
-        "WSL 2 speichert jede Linux-Distribution in einer virtuellen Festplatte (ext4.vhdx). Die Datei wächst, wenn Linux " +
-        "Daten schreibt. Löscht Linux Dateien, bleibt der Platz unter Windows normalerweise belegt – die Datei schrumpft " +
-        "nicht von selbst.\n\n" +
-        "Sparse\n" +
-        "Ist Sparse an, gibt WSL freigewordene Blöcke laufend an Windows zurück; die Datei belegt dann etwa so viel, wie " +
-        "Linux wirklich nutzt. Umschalten geht nur bei angehaltener Distribution. Ältere WSL-Versionen verlangten dafür " +
-        "„--allow-unsafe“, weil es Berichte über beschädigte Abbilder gab.\n\n" +
-        "Komprimieren\n" +
-        "Schrumpft die Datei einmalig auf den belegten Teil („wsl --manage … --compact“). Danach wächst sie wieder.\n\n" +
-        "Risiken\n" +
-        "• Die Distribution wird dafür angehalten – alles, was darin läuft (Docker, Kubernetes, Datenbanken, offene " +
-        "Shells), wird beendet.\n" +
-        "• Ein Abbruch mitten im Vorgang (Stromausfall) kann das Abbild beschädigen. Vorher sichern: " +
-        "„wsl --export <Distribution> <Datei.tar>“.\n" +
-        "• Komprimieren braucht vorübergehend freien Platz und kann bei großen Abbildern Minuten dauern.\n\n" +
-        "Schätzung\n" +
-        "Belegter Platz der Datei unter Windows minus belegter Platz in Linux („df /“). Nur möglich, wenn die " +
-        "Distribution gerade läuft – DiskTree startet sie nicht dafür. Dateisystem-Verwaltung kostet etwas, " +
-        "der echte Gewinn liegt meist etwas darunter.";
+    public static string Info => Loc.T("Wsl.Info");
 
     private static string? _help;
 
@@ -83,27 +63,27 @@ public static class Wsl
     public static WslEstimate Estimate(WslDisk d)
     {
         var allocated = AllocatedSize(d.VhdPath);
-        var head = $"Abbild belegt {Fmt.Size(allocated)}";
+        var head = Loc.F("Wsl.ImageAllocated", Fmt.Size(allocated));
         if (!Running().Contains(d.Distro))
-            return new WslEstimate(null, $"{head}. Läuft gerade nicht – die Belegung in Linux ist unbekannt, die Schätzung fehlt deshalb.");
+            return new WslEstimate(null, head + Loc.T("Wsl.NotRunning"));
 
         var df = Run(["-d", d.Distro, "--", "df", "-B1", "--output=used", "/"], TimeSpan.FromSeconds(20));
         var used = df.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                             .Select(l => long.TryParse(l, out var v) ? v : -1).LastOrDefault(v => v >= 0, -1);
-        if (used < 0) return new WslEstimate(null, $"{head}. Die Belegung in Linux ließ sich nicht lesen.");
+        if (used < 0) return new WslEstimate(null, head + Loc.T("Wsl.DfFailed"));
 
         var gain = Math.Max(0, allocated - used);
         return d.IsSparse
-            ? new WslEstimate(gain, $"{head}, in Linux belegt {Fmt.Size(used)}. Sparse gibt Platz laufend zurück – Komprimieren bringt geschätzt {Fmt.Size(gain)}.")
-            : new WslEstimate(gain, $"{head}, in Linux belegt {Fmt.Size(used)} – Komprimieren gibt geschätzt etwa {Fmt.Size(gain)} frei.");
+            ? new WslEstimate(gain, head + Loc.F("Wsl.EstimateSparse", Fmt.Size(used), Fmt.Size(gain)))
+            : new WslEstimate(gain, head + Loc.F("Wsl.Estimate", Fmt.Size(used), Fmt.Size(gain)));
     }
 
     /// <summary>Haelt die Distribution an und schaltet Sparse um.</summary>
     public static (bool Ok, string Message) SetSparse(WslDisk d, bool on)
     {
-        if (!CanSetSparse) return (false, "Diese WSL-Version kennt „--set-sparse“ nicht. Bitte WSL aktualisieren: „wsl --update“.");
+        if (!CanSetSparse) return (false, Loc.T("Wsl.NoSparse"));
         var stop = Run(["--terminate", d.Distro], TimeSpan.FromMinutes(1));
-        if (stop.ExitCode != 0) return (false, "Die Distribution ließ sich nicht anhalten.\n\n" + stop.Output);
+        if (stop.ExitCode != 0) return (false, Loc.T("Wsl.StopFailed") + "\n\n" + stop.Output);
         string[] args = on && SparseNeedsUnsafe
             ? ["--manage", d.Distro, "--set-sparse", "true", "--allow-unsafe"]
             : ["--manage", d.Distro, "--set-sparse", on ? "true" : "false"];
@@ -119,7 +99,7 @@ public static class Wsl
         if (CanCompact)
         {
             var stop = Run(["--terminate", d.Distro], TimeSpan.FromMinutes(1));
-            if (stop.ExitCode != 0) return (false, 0, "Die Distribution ließ sich nicht anhalten.\n\n" + stop.Output);
+            if (stop.ExitCode != 0) return (false, 0, Loc.T("Wsl.StopFailed") + "\n\n" + stop.Output);
             var r = Run(["--manage", d.Distro, "--compact"], TimeSpan.FromHours(2));
             result = (r.ExitCode == 0, r.Output.Trim());
         }
@@ -127,13 +107,12 @@ public static class Wsl
         {
             // Aeltere WSL-Versionen: ueber diskpart, dafuer muss die ganze WSL-VM aus sein
             var stop = Run(["--shutdown"], TimeSpan.FromMinutes(2));
-            if (stop.ExitCode != 0) return (false, 0, "WSL ließ sich nicht beenden.\n\n" + stop.Output);
+            if (stop.ExitCode != 0) return (false, 0, Loc.T("Wsl.ShutdownFailed") + "\n\n" + stop.Output);
             result = DiskpartCompact(d.VhdPath);
         }
         else
         {
-            return (false, 0, "Diese WSL-Version kennt „--compact“ nicht. Entweder WSL aktualisieren („wsl --update“) " +
-                              "oder DiskTree als Administrator starten – dann komprimiert DiskTree über diskpart.");
+            return (false, 0, Loc.T("Wsl.NoCompact"));
         }
         var after = AllocatedSize(d.VhdPath);
         return (result.ok, Math.Max(0, before - after), result.msg);
@@ -175,7 +154,7 @@ public static class Wsl
             if (!p.WaitForExit(timeout))
             {
                 try { p.Kill(); } catch (Exception) { }
-                return (-1, "Zeitüberschreitung.");
+                return (-1, Loc.T("Wsl.Timeout"));
             }
             return (p.ExitCode, (stdout.Result + "\n" + stderr.Result).Replace("\0", "").Trim());
         }

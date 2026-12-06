@@ -37,7 +37,7 @@ public partial class CleanupWindow : Window
     private async Task Reload(bool keepChoice)
     {
         _measureCts?.Cancel();
-        var previous = _items.Where(i => i.IsChecked).Select(i => i.Name).ToHashSet();
+        var previous = _items.Where(i => i.IsChecked).Select(i => i.Id).ToHashSet();
         foreach (var i in _items) i.PropertyChanged -= Item_PropertyChanged;
 
         _items = Cleanup.Discover();
@@ -61,15 +61,15 @@ public partial class CleanupWindow : Window
         _measured = 0;
         MeasurePanel.Visibility = Visibility.Visible;
         RefreshButton.IsEnabled = false;
-        SetStatus("", "Prüfe …");
+        SetStatus("", Loc.T("Cleanup.CheckingShort"));
         _liveTimer.Start();
         RefreshLive();
         try
         {
             var ct = cts.Token;
             // Grosse Bereiche zuerst anstossen, damit sie nicht als letzte allein laufen
-            var order = _items.OrderByDescending(i => i.Group == "System" && i.Name.StartsWith("Temp", StringComparison.Ordinal))
-                              .ThenByDescending(i => i.Group is "Entwicklung" or "Browser").ToList();
+            var order = _items.OrderByDescending(i => i.Id == "temp")
+                              .ThenByDescending(i => i.GroupKey is "dev" or "browser").ToList();
             await Task.Run(() => Parallel.ForEach(order, new ParallelOptions { CancellationToken = ct, MaxDegreeOfParallelism = 6 }, item =>
             {
                 Cleanup.Measure(item, ct);
@@ -78,12 +78,12 @@ public partial class CleanupWindow : Window
                 Dispatcher.BeginInvoke(() =>
                 {
                     if (!ct.IsCancellationRequested)
-                        item.IsChecked = item.CanSelect && (keepChoice ? previous.Contains(item.Name) : item.Recommended);
+                        item.IsChecked = item.CanSelect && (keepChoice ? previous.Contains(item.Id) : item.Recommended);
                 });
             }), ct);
 
             var total = _items.Where(i => i.Kind != CleanupKind.Hint && !i.Blocked).Sum(i => Math.Max(0, i.Size));
-            SetStatus("", $"Insgesamt {Fmt.Size(total)} in {Fmt.Count(_items.Count(i => i.CanSelect))} Bereichen bereinigbar.");
+            SetStatus("", Loc.F("Cleanup.Total", Fmt.Size(total), Fmt.Count(_items.Count(i => i.CanSelect))));
         }
         catch (OperationCanceledException) { return; }
         finally
@@ -105,9 +105,9 @@ public partial class CleanupWindow : Window
         foreach (var i in _items.Where(i => i.IsMeasuring)) i.RefreshLive();
         var n = _items.Count;
         MeasureBar.Value = n == 0 ? 0 : (double)_measured / n;
-        MeasureCount.Text = $"{_measured} von {n}";
+        MeasureCount.Text = Loc.F("Cleanup.MeasuredOf", _measured, n);
         var running = _items.Where(i => i.IsMeasuring).Select(i => i.Name).ToList();
-        MeasureText.Text = running.Count == 0 ? "Prüfe Bereiche …" : "Zähle: " + string.Join(", ", running);
+        MeasureText.Text = running.Count == 0 ? Loc.T("Cleanup.Checking") : Loc.F("Cleanup.Counting", string.Join(", ", running));
         UpdateSelected();
     }
 
@@ -121,7 +121,7 @@ public partial class CleanupWindow : Window
     {
         var selected = _items.Where(i => i.IsChecked && i.CanSelect).ToList();
         SelectedText.Text = Fmt.Size(selected.Sum(i => i.Size));
-        SelectedCount.Text = selected.Count == 1 ? "1 Bereich" : $"{selected.Count} Bereiche";
+        SelectedCount.Text = selected.Count == 1 ? Loc.T("Cleanup.OneArea") : Loc.F("Cleanup.Areas", selected.Count);
         CleanButton.IsEnabled = !_cleaning && selected.Count > 0;
     }
 
@@ -140,16 +140,15 @@ public partial class CleanupWindow : Window
         var planned = selected.Sum(i => i.Size);
 
         var list = string.Join("\n", selected.Select(i => $"•  {i.Name}  –  {Fmt.Size(i.Size)}"));
-        if (!ThemedDialog.Confirm(this, $"{Fmt.Size(planned)} freigeben?",
-                "Die angehakten Bereiche werden endgültig geleert – nicht über den Papierkorb. Dateien, die gerade in Verwendung sind, bleiben stehen.",
-                list, "Bereinigen", "Abbrechen", DialogTone.Danger))
+        if (!ThemedDialog.Confirm(this, Loc.F("Cleanup.ConfirmTitle", Fmt.Size(planned)),
+                Loc.T("Cleanup.ConfirmText"), list, Loc.T("Cleanup.Clean"), null, DialogTone.Danger))
             return;
 
         _measureCts?.Cancel();
         _cleaning = true;
         UpdateSelected();
         var progress = new DeleteProgress();
-        var result = ProgressDialog.Run(this, "Räume auf", planned, progress, ct =>
+        var result = ProgressDialog.Run(this, Loc.T("Cleanup.ProgressTitle"), planned, progress, ct =>
         {
             var total = Deleter.Result.Empty;
             foreach (var item in selected)
@@ -159,7 +158,7 @@ public partial class CleanupWindow : Window
                 total = total.Add(Cleanup.Clean(item, ct, progress));
             }
             return total;
-        }, canceledResult: new Deleter.Result(progress.Bytes, progress.Files, progress.SkippedFiles, "abgebrochen"));
+        }, canceledResult: new Deleter.Result(progress.Bytes, progress.Files, progress.SkippedFiles, Deleter.CanceledMarker));
         _cleaning = false;
 
         // Bei Abbruch steht im Ergebnis nur der Stand vor dem Start - den echten liefert progress
@@ -168,11 +167,11 @@ public partial class CleanupWindow : Window
         var skipped = Math.Max(result.Skipped, progress.SkippedFiles);
         FreedBytes += freed;
 
-        var canceled = result.FirstError == "abgebrochen";
-        var detail = skipped > 0 ? $"{Fmt.Count(skipped)} Dateien waren in Verwendung oder ohne Recht und sind geblieben." : null;
-        ThemedDialog.Show(this, canceled ? $"Abgebrochen – {Fmt.Size(freed)} freigegeben" : $"{Fmt.Size(freed)} freigegeben",
-            $"{Fmt.Count(files)} Dateien gelöscht.", detail, canceled ? DialogTone.Warning : DialogTone.Success);
-        SetStatus("", $"{Fmt.Size(freed)} freigegeben ({Fmt.Count(files)} Dateien).");
+        var canceled = result.FirstError == Deleter.CanceledMarker;
+        var detail = skipped > 0 ? Loc.F("Cleanup.SkippedDetail", Fmt.Count(skipped)) : null;
+        ThemedDialog.Show(this, Loc.F(canceled ? "Cleanup.CanceledFreed" : "Common.Freed", Fmt.Size(freed)),
+            Loc.F("Cleanup.FilesDeleted", Fmt.Count(files)), detail, canceled ? DialogTone.Warning : DialogTone.Success);
+        SetStatus("", Loc.F("Cleanup.StatusFreed", Fmt.Size(freed), Fmt.Count(files)));
         await Reload(keepChoice: false);
     }
 
@@ -188,43 +187,40 @@ public partial class CleanupWindow : Window
 
     // ---------- WSL ----------
 
-    private const string WslStopWarning =
-        "Die Distribution wird dafür angehalten – alles, was darin läuft, wird beendet (z. B. Docker, Kubernetes, " +
-        "Datenbanken, offene Shells). Wer auf Nummer sicher gehen will, sichert vorher mit „wsl --export“.";
+    private static string WslStopWarning => Loc.T("Wsl.StopWarning");
 
     private async void CompactWsl(WslDisk disk)
     {
         if (_cleaning) return;
         var item = _items.FirstOrDefault(i => i.Wsl == disk);
-        var estimate = item is { Size: > 0 } ? $"Geschätzt frei: etwa {Fmt.Size(item.Size)}." : "Wie viel frei wird, lässt sich vorher nicht schätzen.";
+        var estimate = item is { Size: > 0 } ? Loc.F("Wsl.EstimateShort", Fmt.Size(item.Size)) : Loc.T("Wsl.NoEstimate");
         if (!Wsl.CanCompact && !Cleanup.IsAdmin)
         {
-            ThemedDialog.Show(this, "Komprimieren nicht möglich",
-                "Diese WSL-Version kennt „--compact“ nicht. Entweder WSL aktualisieren („wsl --update“) oder DiskTree als Administrator starten – dann komprimiert DiskTree über diskpart.",
+            ThemedDialog.Show(this, Loc.T("Wsl.CompactImpossibleTitle"), Loc.T("Wsl.NoCompact"),
                 null, DialogTone.Warning);
             return;
         }
-        var how = Wsl.CanCompact ? "" : "\n\nDiese WSL-Version kann das nicht selbst; DiskTree beendet deshalb ganz WSL (alle Distributionen) und komprimiert mit diskpart.";
-        if (!ThemedDialog.Confirm(this, $"„{disk.Distro}“ komprimieren?",
-                WslStopWarning + " Das kann bei großen Abbildern mehrere Minuten dauern." + how,
-                $"{disk.VhdPath}\n{estimate}", "Anhalten und komprimieren", "Abbrechen", DialogTone.Warning))
+        var how = Wsl.CanCompact ? "" : "\n\n" + Loc.T("Wsl.DiskpartFallback");
+        if (!ThemedDialog.Confirm(this, Loc.F("Wsl.CompactTitle", disk.Distro),
+                WslStopWarning + " " + Loc.T("Wsl.CompactDuration") + how,
+                $"{disk.VhdPath}\n{estimate}", Loc.T("Wsl.CompactButton"), null, DialogTone.Warning))
             return;
 
         _measureCts?.Cancel();
         _cleaning = true;
         try
         {
-            var (ok, freed, message) = ProgressDialog.RunSimple(this, "Komprimiere WSL-Abbild",
-                $"{disk.Distro} wird angehalten und komprimiert …", disk.VhdPath, () => Wsl.Compact(disk));
+            var (ok, freed, message) = ProgressDialog.RunSimple(this, Loc.T("Wsl.CompactProgress"),
+                Loc.F("Wsl.CompactStage", disk.Distro), disk.VhdPath, () => Wsl.Compact(disk));
             if (ok)
             {
                 FreedBytes += freed;
-                ThemedDialog.Show(this, $"{Fmt.Size(freed)} freigegeben", $"Das Abbild von „{disk.Distro}“ ist komprimiert.",
+                ThemedDialog.Show(this, Loc.F("Common.Freed", Fmt.Size(freed)), Loc.F("Wsl.CompactDone", disk.Distro),
                     string.IsNullOrWhiteSpace(message) ? null : message, DialogTone.Success);
             }
-            else ThemedDialog.Show(this, "Komprimieren fehlgeschlagen", "WSL hat einen Fehler gemeldet.", message, DialogTone.Warning);
+            else ThemedDialog.Show(this, Loc.T("Wsl.CompactFailed"), Loc.T("Wsl.ReportedError"), message, DialogTone.Warning);
         }
-        catch (InvalidOperationException ex) { ThemedDialog.Show(this, "Komprimieren fehlgeschlagen", ex.Message, null, DialogTone.Warning); }
+        catch (InvalidOperationException ex) { ThemedDialog.Show(this, Loc.T("Wsl.CompactFailed"), ex.Message, null, DialogTone.Warning); }
         finally { _cleaning = false; }
         await Reload(keepChoice: true);
     }
@@ -235,32 +231,31 @@ public partial class CleanupWindow : Window
         var on = !disk.IsSparse;
         if (!Wsl.CanSetSparse)
         {
-            ThemedDialog.Show(this, "Nicht möglich", "Diese WSL-Version kennt „--set-sparse“ nicht. Bitte WSL aktualisieren: „wsl --update“.", null, DialogTone.Warning);
+            ThemedDialog.Show(this, Loc.T("Wsl.NotPossible"), Loc.T("Wsl.NoSparse"), null, DialogTone.Warning);
             return;
         }
         var message = on
-            ? "Danach gibt WSL Platz, den Linux freigibt, laufend an Windows zurück. " + WslStopWarning
-            : "Danach wächst das Abbild wieder nur noch und schrumpft nicht mehr von selbst. " + WslStopWarning;
+            ? Loc.T("Wsl.SparseOnText") + " " + WslStopWarning
+            : Loc.T("Wsl.SparseOffText") + " " + WslStopWarning;
         if (on && Wsl.SparseNeedsUnsafe)
-            message += "\n\nDiese WSL-Version stuft Sparse als unsicher ein (Berichte über beschädigte Abbilder) und verlangt dafür „--allow-unsafe“. Mit dem Bestätigen wird es mitgegeben.";
-        if (!ThemedDialog.Confirm(this, on ? $"Sparse für „{disk.Distro}“ einschalten?" : $"Sparse für „{disk.Distro}“ ausschalten?",
-                message, disk.VhdPath, on ? "Anhalten und einschalten" : "Anhalten und ausschalten", "Abbrechen", DialogTone.Warning))
+            message += "\n\n" + Loc.T("Wsl.SparseUnsafe");
+        if (!ThemedDialog.Confirm(this, Loc.F(on ? "Wsl.SparseOnTitle" : "Wsl.SparseOffTitle", disk.Distro),
+                message, disk.VhdPath, Loc.T(on ? "Wsl.SparseOnButton" : "Wsl.SparseOffButton"), null, DialogTone.Warning))
             return;
 
         _measureCts?.Cancel();
         _cleaning = true;
         try
         {
-            var (ok, output) = ProgressDialog.RunSimple(this, on ? "Schalte Sparse ein" : "Schalte Sparse aus",
-                $"{disk.Distro} wird angehalten …", disk.VhdPath, () => Wsl.SetSparse(disk, on));
+            var (ok, output) = ProgressDialog.RunSimple(this, Loc.T(on ? "Wsl.SparseOnProgress" : "Wsl.SparseOffProgress"),
+                Loc.F("Wsl.Stopping", disk.Distro), disk.VhdPath, () => Wsl.SetSparse(disk, on));
             if (ok)
-                ThemedDialog.Show(this, on ? "Sparse ist an" : "Sparse ist aus",
-                    on ? "Freigewordener Platz geht ab jetzt laufend an Windows zurück. Was schon belegt ist, gibt erst „Komprimieren“ frei."
-                       : "Das Abbild schrumpft nicht mehr von selbst. „Komprimieren“ gibt Platz bei Bedarf einmalig frei.",
+                ThemedDialog.Show(this, Loc.T(on ? "Wsl.SparseIsOn" : "Wsl.SparseIsOff"),
+                    Loc.T(on ? "Wsl.SparseOnDone" : "Wsl.SparseOffDone"),
                     string.IsNullOrWhiteSpace(output) ? null : output, DialogTone.Success);
-            else ThemedDialog.Show(this, "Umschalten fehlgeschlagen", "WSL hat einen Fehler gemeldet.", output, DialogTone.Warning);
+            else ThemedDialog.Show(this, Loc.T("Wsl.ToggleFailed"), Loc.T("Wsl.ReportedError"), output, DialogTone.Warning);
         }
-        catch (InvalidOperationException ex) { ThemedDialog.Show(this, "Umschalten fehlgeschlagen", ex.Message, null, DialogTone.Warning); }
+        catch (InvalidOperationException ex) { ThemedDialog.Show(this, Loc.T("Wsl.ToggleFailed"), ex.Message, null, DialogTone.Warning); }
         finally { _cleaning = false; }
         await Reload(keepChoice: true);
     }
@@ -273,7 +268,7 @@ public partial class CleanupWindow : Window
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--cleanup") { UseShellExecute = true, Verb = "runas" });
             Application.Current.Shutdown();
         }
-        catch (Win32Exception) { SetStatus("", "Ohne Adminrechte weiter."); }
+        catch (Win32Exception) { SetStatus("", Loc.T("Cleanup.NoAdmin")); }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

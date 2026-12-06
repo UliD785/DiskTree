@@ -81,7 +81,7 @@
             </StackPanel>
 
             <ComboBox x:Name="DriveBox" Grid.Column="1" Width="440" Height="36" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                      WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Laufwerk oder Ordner zum Scannen">
+                      WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="{local:Tr Main.DriveBoxTip}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type local:DriveItem}">
                             <Grid Margin="0,2">
@@ -115,11 +115,11 @@
                 </ComboBox>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <Button x:Name="ThemeButton" Click="Theme_Click" Style="{StaticResource TitleIconButton}" ToolTip="Darstellung: System"
+                <Button x:Name="SettingsButton" Click="Settings_Click" Style="{StaticResource TitleIconButton}" ToolTip="{local:Tr Settings.Tip}"
                         WindowChrome.IsHitTestVisibleInChrome="True">
-                    <TextBlock x:Name="ThemeGlyph" Text="&#xE790;" Style="{StaticResource Glyph}" FontSize="14"/>
+                    <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" FontSize="14"/>
                 </Button>
-                <Button Click="About_Click" Style="{StaticResource TitleIconButton}" ToolTip="Info zu DiskTree"
+                <Button Click="About_Click" Style="{StaticResource TitleIconButton}" ToolTip="{local:Tr Settings.About}"
                         WindowChrome.IsHitTestVisibleInChrome="True">
                     <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="14"/>
                 </Button>
@@ -130,23 +130,23 @@
         <!-- Befehlsleiste -->
         <DockPanel Grid.Row="1" Margin="12,0,12,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Anteil nach" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="{local:Tr Main.ShareBy}" Style="{StaticResource Secondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <Border Style="{StaticResource Card}" Padding="2" CornerRadius="6">
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="BySizeButton" GroupName="Metric" IsChecked="True" Checked="Metric_Checked"
                                      Style="{DynamicResource {x:Type ToggleButton}}" Padding="10,4" Margin="0,0,2,0"
-                                     ToolTip="Balken und Reihenfolge nach logischer Größe">
+                                     ToolTip="{local:Tr Main.BySizeTip}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE8A5;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,0,6,0"/>
-                                <TextBlock Text="Größe"/>
+                                <TextBlock Text="{local:Tr Col.Size}"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ByAllocatedButton" GroupName="Metric" Checked="Metric_Checked"
                                      Style="{DynamicResource {x:Type ToggleButton}}" Padding="10,4"
-                                     ToolTip="Balken und Reihenfolge nach belegtem Platz auf der Platte">
+                                     ToolTip="{local:Tr Main.ByAllocTip}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xEDA2;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,0,6,0"/>
-                                <TextBlock Text="Belegt"/>
+                                <TextBlock Text="{local:Tr Col.Allocated}"/>
                             </StackPanel>
                         </RadioButton>
                     </StackPanel>
@@ -158,34 +158,34 @@
                         Style="{DynamicResource AccentButtonStyle}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Scannen"/>
+                        <TextBlock Text="{local:Tr Main.Scan}"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="BrowseButton" Click="Browse_Click" Style="{StaticResource CommandButton}" ToolTip="Einen Ordner statt eines Laufwerks scannen">
+                <Button x:Name="BrowseButton" Click="Browse_Click" Style="{StaticResource CommandButton}" ToolTip="{local:Tr Main.BrowseTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE838;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Ordner wählen"/>
+                        <TextBlock Text="{local:Tr Main.Browse}"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="CancelButton" Click="Cancel_Click" IsEnabled="False" Style="{StaticResource CommandButton}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Abbrechen"/>
+                        <TextBlock Text="{local:Tr Common.Cancel}"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="ExpandButton" Click="Expand_Click" IsEnabled="False" Style="{StaticResource CommandButton}"
-                        ToolTip="Klappt entlang des jeweils größten Ordners auf">
+                        ToolTip="{local:Tr Main.ExpandTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8A9;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Größte aufklappen"/>
+                        <TextBlock Text="{local:Tr Main.Expand}"/>
                     </StackPanel>
                 </Button>
                 <Rectangle Width="1" Height="20" Margin="8,0" Fill="{DynamicResource DividerStrokeColorDefaultBrush}"/>
                 <Button x:Name="CleanupButton" Click="Cleanup_Click" Style="{StaticResource CommandButton}"
-                        ToolTip="Empfehlungen: Temp-Dateien, Browser-Caches, Papierkorb, WSL und mehr">
+                        ToolTip="{local:Tr Main.CleanupTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xEA99;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
-                        <TextBlock Text="Speicher freigeben"/>
+                        <TextBlock Text="{local:Tr Main.Cleanup}"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -207,11 +207,11 @@
                 <Image x:Name="DriveIcon" DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,12,0" VerticalAlignment="Center"/>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
                     <StackPanel Margin="0,0,20,0">
-                        <TextBlock Text="Gescannt" FontSize="11" Style="{StaticResource Secondary}"/>
+                        <TextBlock Text="{local:Tr Main.Scanned}" FontSize="11" Style="{StaticResource Secondary}"/>
                         <TextBlock x:Name="ScannedText" FontWeight="SemiBold"/>
                     </StackPanel>
                     <StackPanel>
-                        <TextBlock Text="Belegt auf Platte" FontSize="11" Style="{StaticResource Secondary}"/>
+                        <TextBlock Text="{local:Tr Main.AllocatedOnDisk}" FontSize="11" Style="{StaticResource Secondary}"/>
                         <TextBlock x:Name="ScannedAllocText" FontWeight="SemiBold"/>
                     </StackPanel>
                 </StackPanel>
@@ -237,11 +237,11 @@
                             Padding="39,10,8,8">
                         <StackPanel x:Name="TreeHeader" Orientation="Horizontal" TextElement.FontSize="11.5"
                                     TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-                            <TextBlock Text="Anteil" Width="82" TextAlignment="Center"/>
-                            <TextBlock x:Name="SizeHeader" Text="Größe" FontWeight="SemiBold" Width="80" TextAlignment="Right" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="AllocHeader" Text="Belegt" Width="80" TextAlignment="Right" Margin="0,0,12,0"
-                                       ToolTip="Belegt auf Platte (GetCompressedFileSize, auf Cluster gerundet)"/>
-                            <TextBlock Text="Name"/>
+                            <TextBlock Text="{local:Tr Col.Share}" Width="82" TextAlignment="Center"/>
+                            <TextBlock x:Name="SizeHeader" Text="{local:Tr Col.Size}" FontWeight="SemiBold" Width="80" TextAlignment="Right" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="AllocHeader" Text="{local:Tr Col.Allocated}" Width="80" TextAlignment="Right" Margin="0,0,12,0"
+                                       ToolTip="{local:Tr Col.AllocatedTip}"/>
+                            <TextBlock Text="{local:Tr Col.Name}"/>
                         </StackPanel>
                     </Border>
                     <Grid>
@@ -260,21 +260,21 @@
                             </TreeView.ItemContainerStyle>
                             <TreeView.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Im Explorer zeigen" Click="ShowInExplorer_Click">
+                                    <MenuItem Header="{local:Tr Menu.ShowInExplorer}" Click="ShowInExplorer_Click">
                                         <MenuItem.Icon><TextBlock Text="&#xEC50;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                     </MenuItem>
-                                    <MenuItem Header="Pfad kopieren" Click="CopyPath_Click">
+                                    <MenuItem Header="{local:Tr Menu.CopyPath}" Click="CopyPath_Click">
                                         <MenuItem.Icon><TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                     </MenuItem>
                                     <Separator/>
-                                    <MenuItem Header="Diesen Ordner neu scannen" Click="RescanSelected_Click">
+                                    <MenuItem Header="{local:Tr Menu.Rescan}" Click="RescanSelected_Click">
                                         <MenuItem.Icon><TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                     </MenuItem>
                                     <Separator/>
-                                    <MenuItem Header="In den Papierkorb" InputGestureText="Entf" Click="DeleteSelected_Click">
+                                    <MenuItem Header="{local:Tr Menu.Recycle}" InputGestureText="{local:Tr Menu.RecycleKey}" Click="DeleteSelected_Click">
                                         <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                     </MenuItem>
-                                    <MenuItem Header="Endgültig löschen …" InputGestureText="Umschalt+Entf" Click="DeleteSelectedPermanently_Click">
+                                    <MenuItem Header="{local:Tr Menu.DeletePermanently}" InputGestureText="{local:Tr Menu.DeleteKey}" Click="DeleteSelectedPermanently_Click">
                                         <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/></MenuItem.Icon>
                                     </MenuItem>
                                 </ContextMenu>
@@ -285,7 +285,7 @@
                                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BarTemplate}" VerticalAlignment="Center"/>
                                         <TextBlock Text="{Binding SizeText}" Width="80" Margin="0,0,6,0" Style="{StaticResource Mono}"/>
                                         <TextBlock Text="{Binding AllocatedText}" Width="80" Margin="0,0,12,0"
-                                                   ToolTip="Belegt auf Platte (GetCompressedFileSize, auf Cluster gerundet)">
+                                                   ToolTip="{local:Tr Col.AllocatedTip}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Mono}">
                                                     <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -342,9 +342,9 @@
                         <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
                             <TextBlock Text="&#xEDA2;" Style="{StaticResource Glyph}" FontSize="48" HorizontalAlignment="Center"
                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                            <TextBlock Text="Wo ist der Platz geblieben?" FontSize="18" FontWeight="SemiBold"
+                            <TextBlock Text="{local:Tr Main.EmptyTitle}" FontSize="18" FontWeight="SemiBold"
                                        HorizontalAlignment="Center" Margin="0,14,0,6"/>
-                            <TextBlock Text="Laufwerk oder Ordner wählen und „Scannen“ drücken. Der Baum zeigt danach jeden Ordner nach Größe sortiert."
+                            <TextBlock Text="{local:Tr Main.EmptyText}"
                                        TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource Secondary}"/>
                         </StackPanel>
                     </Grid>
@@ -359,7 +359,7 @@
                     <DockPanel DockPanel.Dock="Top" Margin="14,12,14,8">
                         <Image x:Name="SelIcon" DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,12,0" VerticalAlignment="Top"/>
                         <StackPanel>
-                            <TextBlock x:Name="SelName" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Keine Auswahl"
+                            <TextBlock x:Name="SelName" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{local:Tr Sel.None}"
                                        FontFamily="Segoe UI Variable Display, Segoe UI"/>
                             <TextBlock x:Name="SelInfo" Style="{StaticResource Secondary}" TextWrapping="Wrap" FontSize="12"/>
                             <TextBlock x:Name="SelPath" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="11.5"
@@ -371,7 +371,7 @@
                             <TabItem.Header>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8A5;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,0,6,0"/>
-                                    <TextBlock Text="Größte Dateien"/>
+                                    <TextBlock Text="{local:Tr Tab.LargestFiles}"/>
                                 </StackPanel>
                             </TabItem.Header>
                             <ListView x:Name="FilesList" BorderThickness="0" Background="Transparent"
@@ -379,24 +379,24 @@
                                       VirtualizingPanel.IsVirtualizing="True">
                                 <ListView.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="Im Explorer zeigen" Click="FileShowInExplorer_Click">
+                                        <MenuItem Header="{local:Tr Menu.ShowInExplorer}" Click="FileShowInExplorer_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xEC50;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                         </MenuItem>
-                                        <MenuItem Header="Pfad kopieren" Click="FileCopyPath_Click">
+                                        <MenuItem Header="{local:Tr Menu.CopyPath}" Click="FileCopyPath_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                         </MenuItem>
                                         <Separator/>
-                                        <MenuItem Header="In den Papierkorb" InputGestureText="Entf" Click="FileDelete_Click">
+                                        <MenuItem Header="{local:Tr Menu.Recycle}" InputGestureText="{local:Tr Menu.RecycleKey}" Click="FileDelete_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}"/></MenuItem.Icon>
                                         </MenuItem>
-                                        <MenuItem Header="Endgültig löschen …" InputGestureText="Umschalt+Entf" Click="FileDeletePermanently_Click">
+                                        <MenuItem Header="{local:Tr Menu.DeletePermanently}" InputGestureText="{local:Tr Menu.DeleteKey}" Click="FileDeletePermanently_Click">
                                             <MenuItem.Icon><TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" Foreground="{DynamicResource SystemFillColorCriticalBrush}"/></MenuItem.Icon>
                                         </MenuItem>
                                     </ContextMenu>
                                 </ListView.ContextMenu>
                                 <ListView.View>
                                     <GridView>
-                                        <GridViewColumn Header="Name" Width="230">
+                                        <GridViewColumn Header="{local:Tr Col.Name}" Width="230">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
@@ -406,12 +406,12 @@
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Größe" Width="84">
+                                        <GridViewColumn Header="{local:Tr Col.Size}" Width="84">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate><TextBlock Text="{Binding SizeText}" Style="{StaticResource Mono}" Width="70"/></DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Belegt" Width="84">
+                                        <GridViewColumn Header="{local:Tr Col.Allocated}" Width="84">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <TextBlock Text="{Binding AllocatedText}" Style="{StaticResource Mono}" Width="70"
@@ -419,8 +419,8 @@
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Geändert" Width="120" DisplayMemberBinding="{Binding Modified}"/>
-                                        <GridViewColumn Header="Ordner" Width="340" DisplayMemberBinding="{Binding Folder}"/>
+                                        <GridViewColumn Header="{local:Tr Col.Modified}" Width="120" DisplayMemberBinding="{Binding Modified}"/>
+                                        <GridViewColumn Header="{local:Tr Col.Folder}" Width="340" DisplayMemberBinding="{Binding Folder}"/>
                                     </GridView>
                                 </ListView.View>
                             </ListView>
@@ -429,20 +429,20 @@
                             <TabItem.Header>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE8EC;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,0,6,0"/>
-                                    <TextBlock Text="Dateitypen"/>
+                                    <TextBlock Text="{local:Tr Tab.FileTypes}"/>
                                 </StackPanel>
                             </TabItem.Header>
                             <ListView x:Name="ExtList" BorderThickness="0" Background="Transparent" VirtualizingPanel.IsVirtualizing="True">
                                 <ListView.View>
                                     <GridView>
-                                        <GridViewColumn Header="Anteil" Width="92">
+                                        <GridViewColumn Header="{local:Tr Col.Share}" Width="92">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BarTemplate}"/>
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Typ" Width="220">
+                                        <GridViewColumn Header="{local:Tr Col.Type}" Width="220">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal">
@@ -453,12 +453,12 @@
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Größe" Width="84">
+                                        <GridViewColumn Header="{local:Tr Col.Size}" Width="84">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate><TextBlock Text="{Binding SizeText}" Style="{StaticResource Mono}" Width="70"/></DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Belegt" Width="84">
+                                        <GridViewColumn Header="{local:Tr Col.Allocated}" Width="84">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <TextBlock Text="{Binding AllocatedText}" Style="{StaticResource Mono}" Width="70"
@@ -466,7 +466,7 @@
                                                 </DataTemplate>
                                             </GridViewColumn.CellTemplate>
                                         </GridViewColumn>
-                                        <GridViewColumn Header="Dateien" Width="84">
+                                        <GridViewColumn Header="{local:Tr Col.Files}" Width="84">
                                             <GridViewColumn.CellTemplate>
                                                 <DataTemplate><TextBlock Text="{Binding CountText}" Style="{StaticResource Mono}" Width="70"/></DataTemplate>
                                             </GridViewColumn.CellTemplate>
@@ -487,7 +487,7 @@
             <TextBlock x:Name="StatusGlyph" Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,0,8,0"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
             <TextBlock x:Name="StatusText" Style="{StaticResource Secondary}" TextTrimming="CharacterEllipsis" FontSize="12"
-                       Text="Bereit."/>
+                       Text="{local:Tr Main.Ready}"/>
         </DockPanel>
         </Grid>
         </Border>
