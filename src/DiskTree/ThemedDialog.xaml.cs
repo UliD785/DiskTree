@@ -73,9 +73,11 @@ public partial class ThemedDialog : Window
 
     /// <summary>Frage mit zwei Knoepfen. true, wenn bestaetigt.</summary>
     public static bool Confirm(Window owner, string title, string message, string? detail, string confirm,
-                               string? cancel = null, DialogTone tone = DialogTone.Question)
+                               string? cancel = null, DialogTone tone = DialogTone.Question, string? glyph = null)
     {
         var d = new ThemedDialog(title, message, detail, confirm, cancel ?? Loc.T("Common.Cancel"), tone) { Owner = owner };
+        // Eigenes Symbol, wenn das des Tons irrefuehrt (Danger zeigt sonst einen Papierkorb)
+        if (glyph is not null) d.IconGlyph.Text = glyph;
         d.ShowDialog();
         return d._confirmed;
     }

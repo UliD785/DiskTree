@@ -88,7 +88,31 @@
             </StackPanel>
             <StackPanel Grid.Column="2" Margin="20,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="{local:Tr Mon.Distro}" Style="{StaticResource Secondary}" FontSize="12" Margin="0,0,0,4"/>
-                <ComboBox x:Name="DistroBox" MinWidth="200" SelectionChanged="DistroBox_SelectionChanged"/>
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="DistroBox" MinWidth="200" SelectionChanged="DistroBox_SelectionChanged"/>
+                    <!-- WSL steuern: je nach Zustand Starten oder Neu starten und Stoppen -->
+                    <Button x:Name="WslStartButton" Click="Start_Click" Margin="8,0,0,0" Visibility="Collapsed"
+                            Style="{DynamicResource AccentButtonStyle}" ToolTip="{local:Tr Mon.StartTip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE768;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                            <TextBlock Text="{local:Tr Mon.StartShort}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="WslRestartButton" Click="Restart_Click" Margin="8,0,0,0" Visibility="Collapsed"
+                            ToolTip="{local:Tr Mon.RestartTip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                            <TextBlock Text="{local:Tr Mon.RestartShort}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="WslStopButton" Click="Stop_Click" Margin="8,0,0,0" Visibility="Collapsed"
+                            ToolTip="{local:Tr Mon.StopTip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE71A;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                            <TextBlock Text="{local:Tr Mon.Stop}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </StackPanel>
         </Grid>
 
@@ -97,14 +121,8 @@
 
                 <!-- WSL laeuft nicht -->
                 <Border x:Name="NotRunningPanel" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="Collapsed">
+                    <!-- Gestartet wird ueber den Knopf im Kopf -->
                     <DockPanel>
-                        <Button x:Name="StartButton" DockPanel.Dock="Right" Click="Start_Click" VerticalAlignment="Center" Margin="16,0,0,0"
-                                Style="{DynamicResource AccentButtonStyle}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE768;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
-                                <TextBlock Text="{local:Tr Mon.Start}"/>
-                            </StackPanel>
-                        </Button>
                         <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="18" Margin="0,0,12,0" VerticalAlignment="Top"/>
                         <StackPanel>
                             <TextBlock x:Name="NotRunningTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>

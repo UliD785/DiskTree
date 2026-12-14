@@ -105,7 +105,16 @@ public partial class WslMonitorWindow : Window
             ShowNotRunning(Loc.F("Mon.Stopped", distro), err.Length > 0 ? err : Loc.T("Mon.NotRunningText"), canStart: true);
         });
         try { s.Start(); }
-        catch (Exception ex) { _sampler = null; ShowNotRunning(Loc.F("Mon.Stopped", distro), ex.Message, canStart: true); }
+        catch (Exception ex) { _sampler = null; ShowNotRunning(Loc.F("Mon.Stopped", distro), ex.Message, canStart: true); return; }
+        UpdateControls(canStart: true);
+    }
+
+    /// <summary>Kopf: bei laufender Messung Neu starten und Stoppen, sonst Starten.</summary>
+    private void UpdateControls(bool canStart)
+    {
+        var running = _sampler is not null;
+        WslStartButton.Visibility = !running && canStart ? Visibility.Visible : Visibility.Collapsed;
+        WslRestartButton.Visibility = WslStopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void StopSampler()
@@ -168,11 +177,11 @@ public partial class WslMonitorWindow : Window
         _last = null;
         NotRunningTitle.Text = title;
         NotRunningText.Text = text;
-        StartButton.Visibility = canStart ? Visibility.Visible : Visibility.Collapsed;
         NotRunningPanel.Visibility = Visibility.Visible;
         LivePanel.Visibility = Visibility.Collapsed;
         UpdateDiskSetting();
         UpdatePending();
+        UpdateControls(canStart);
         SetStatus("", title);
     }
 
@@ -273,21 +282,37 @@ public partial class WslMonitorWindow : Window
         PendingText.Text = why ?? "";
     }
 
-    private void Restart_Click(object sender, RoutedEventArgs e)
+    /// <summary>Fragt nach und beendet WSL ganz (wsl --shutdown). Liefert false bei Abbruch oder Fehler.</summary>
+    private bool ShutdownWsl(string title, string detail, string confirm)
     {
         var running = Wsl.Running();
         var list = running.Count > 0 ? string.Join(", ", running.Order()) : Loc.T("Mon.NoneRunning");
-        if (!ThemedDialog.Confirm(this, Loc.T("Mon.RestartTitle"), Loc.F("Mon.RestartText", list), Loc.T("Mon.RestartDetail"),
-                Loc.T("Mon.Restart"), tone: DialogTone.Danger))
-            return;
+        if (!ThemedDialog.Confirm(this, title, Loc.F("Mon.RestartText", list), detail, confirm, tone: DialogTone.Danger, glyph: ""))
+            return false;
 
         _busy = true;
         StopSampler();
-        var (ok, msg) = ProgressDialog.RunSimple(this, Loc.T("Mon.RestartTitle"), Loc.T("Mon.Restarting"), "", Wsl.Shutdown);
+        var (ok, msg) = ProgressDialog.RunSimple(this, title, Loc.T("Mon.Stopping"), "", Wsl.Shutdown);
         _busy = false;
-        if (!ok) ThemedDialog.Show(this, Loc.T("Mon.RestartTitle"), Loc.T("Wsl.ShutdownFailed"), msg, DialogTone.Warning);
+        if (!ok) ThemedDialog.Show(this, title, Loc.T("Wsl.ShutdownFailed"), msg, DialogTone.Warning);
         PendingBar.Visibility = Visibility.Collapsed;
-        ShowNotRunning(Loc.T("Mon.RestartDone"), Loc.T("Mon.RestartDoneText"), canStart: true);
+        return ok;
+    }
+
+    /// <summary>WSL beenden und die gewaehlte Distribution gleich wieder starten - neue .wslconfig-Werte gelten dann.</summary>
+    private void Restart_Click(object sender, RoutedEventArgs e)
+    {
+        if (Distro is not { } d) return;
+        if (ShutdownWsl(Loc.T("Mon.RestartTitle"), Loc.F("Mon.RestartDetail", d), Loc.T("Mon.Restart"))) StartSampler(d);
+        else if (_sampler is null) ShowNotRunning(Loc.F("Mon.NotRunning", d), Loc.T("Mon.NotRunningText"), canStart: true);
+    }
+
+    private void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        if (ShutdownWsl(Loc.T("Mon.StopTitle"), Loc.T("Mon.StopDetail"), Loc.T("Mon.Stop")))
+            ShowNotRunning(Loc.T("Mon.StoppedAll"), Loc.T("Mon.StoppedAllText"), canStart: true);
+        else if (_sampler is null && Distro is { } d)
+            ShowNotRunning(Loc.F("Mon.NotRunning", d), Loc.T("Mon.NotRunningText"), canStart: true);
     }
 
     // ---------- Virtuelle Festplatte ----------
@@ -338,7 +363,7 @@ public partial class WslMonitorWindow : Window
         var text = Loc.F(target < cur ? "Mon.ShrinkText" : "Mon.GrowText", d,
             Loc.F("Mon.Gb", cur.ToString("N0", c)), Loc.F("Mon.Gb", target.ToString("N0", c)));
         if (!ThemedDialog.Confirm(this, Loc.T("Mon.ResizeTitle"), text, Loc.T("Mon.ResizeDetail"), Loc.T("Mon.Resize"),
-                tone: target < cur ? DialogTone.Danger : DialogTone.Warning))
+                tone: target < cur ? DialogTone.Danger : DialogTone.Warning, glyph: ""))
             return;
 
         _busy = true;
