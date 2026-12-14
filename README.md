@@ -50,6 +50,9 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
   Startzeit. Nie: Dienste (Session 0), Systemprozesse, Prozesse anderer Konten und DiskTree selbst samt seinen
   Vorfahren. Jede Aktion steht in `%LOCALAPPDATA%\DiskTree\process-actions.log` (ohne Befehlszeilen). Dazu
   Hinweise: große WSL-VM (mit „WSL herunterfahren“), fehlendes `memory=`-Limit in `.wslconfig`, Auslagerung.
+  **Kernel-Pools**: Belegung je Pool-Tag (ohne Administratorrechte), mit Bedeutung bekannter Kernel-Tags und
+  „Treiber zuordnen“ – sucht in `ntoskrnl.exe` und `System32\drivers` nach dem Code, der das Tag belegt.
+  Die Prozessgruppen zeigen die offenen Handles; auffällig große Tags und Handle-Zahlen erscheinen als Hinweis.
 - (i) mit Erklärung bei NuGet-, npm- und pip-Cache und bei WSL: was ist das, was passiert beim Löschen, Risiken.
 - Fenster im Stil von Outlook (neu): eigene Titelleiste mit Laufwerkswahl in der Mitte, Befehlsleiste,
   abgesetzte Inhaltsfläche, eigene Dialoge statt der Windows-Standardfenster.

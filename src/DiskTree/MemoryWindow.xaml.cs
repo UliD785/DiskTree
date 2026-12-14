@@ -54,6 +54,9 @@ public sealed class RamRow : INotifyPropertyChanged
     public string PrivateWsText => Fmt.Size(PrivateWs);
     public string WorkingSetText => Fmt.Size(WorkingSet);
     public string PrivateBytesText => Fmt.Size(PrivateBytes);
+    /// <summary>Offene Handles; jedes Kernelobjekt dahinter liegt im Pool.</summary>
+    public long Handles => Proc?.HandleCount ?? Members!.Sum(p => (long)p.HandleCount);
+    public string HandlesText => Fmt.Count(Handles);
     public string StartedText => Proc is { Started.Year: > 1601 } p ? p.Started.ToString("g", Loc.Instance.Culture) : "";
 
     /// <summary>Erst beim Anzeigen gelesen - 600 Prozesse einzeln zu oeffnen dauert sonst beim Laden.</summary>
@@ -128,19 +131,22 @@ public partial class MemoryWindow : Window
         var hours = ClaudeHours;
         try
         {
-            var (overview, procs, orphans, cfg) = await Task.Run(() =>
+            var (overview, procs, orphans, cfg, pools) = await Task.Run(() =>
             {
                 var first = ProcessSnapshot.Take();
                 var ov = MemoryOverview.Read(first);
+                List<PoolTag> tags;
+                try { tags = PoolTags.Read(); } catch (Exception) { tags = []; }
                 // Zweiter Schnappschuss fuer die CPU-Last der Claude-Kinder
                 Thread.Sleep(2500);
                 var second = ProcessSnapshot.Take();
-                return (ov, second, Orphans.Find(first, second, filter, hours), WslConfig.Load());
+                return (ov, second, Orphans.Find(first, second, filter, hours), WslConfig.Load(), tags);
             });
             ShowOverview(overview);
             ShowGroups(procs, overview);
             ShowOrphans(orphans);
-            ShowHints(overview, procs, orphans, cfg);
+            ShowPools(pools);
+            ShowHints(overview, procs, orphans, cfg, pools);
             SetStatus("", Loc.F("Ram.Done", DateTime.Now.ToString("T", Loc.Instance.Culture), Fmt.Count(procs.Count)));
         }
         catch (Exception ex)
@@ -243,9 +249,53 @@ public partial class MemoryWindow : Window
 
     // ---------- Hinweise ----------
 
-    private void ShowHints(MemoryOverview o, List<ProcInfo> procs, List<OrphanCandidate> orphans, WslConfig cfg)
+    // ---------- Kernel-Pools ----------
+
+    private List<PoolTag> _pools = [];
+    /// <summary>Zuordnung Tag zu Treiber bleibt ueber "Neu messen" hinweg erhalten - die Dateien aendern sich nicht.</summary>
+    private readonly Dictionary<string, string> _driverCache = [];
+    private const int PoolRows = 300;
+
+    private void ShowPools(List<PoolTag> pools)
+    {
+        _pools = pools.Take(PoolRows).ToList();
+        foreach (var t in _pools)
+            if (_driverCache.TryGetValue(t.Tag, out var d)) t.Drivers = d;
+        PoolList.ItemsSource = _pools;
+        PoolSummary.Text = pools.Count == 0 ? Loc.T("Ram.PoolsUnavailable")
+            : Loc.F("Ram.PoolSummary", Fmt.Count(pools.Count), Fmt.Size(pools.Sum(t => t.Paged)), Fmt.Size(pools.Sum(t => t.NonPaged)), Math.Min(PoolRows, pools.Count));
+        FindDriversButton.IsEnabled = pools.Count > 0;
+    }
+
+    private async void FindDrivers_Click(object sender, RoutedEventArgs e)
+    {
+        // Die groessten Tags; darunter lohnt die Suche nicht
+        var tags = _pools.Take(60).Where(t => !_driverCache.ContainsKey(t.Tag)).Select(t => t.Tag).ToList();
+        FindDriversButton.IsEnabled = false;
+        SetStatus("", Loc.T("Ram.FindingDrivers"));
+        try
+        {
+            var found = await Task.Run(() => PoolTags.FindDrivers(tags));
+            // Bekannte Kernel-Tags ohne Fund (z. B. "Toke") gehoeren dem Kernel selbst
+            foreach (var (tag, hit) in found)
+                _driverCache[tag] = hit.Files.Count == 0 && PoolTags.Meaning(tag).Length > 0 ? Loc.T("Ram.TagKernel") : PoolTags.FormatDrivers(hit);
+            foreach (var t in _pools)
+                if (_driverCache.TryGetValue(t.Tag, out var d)) t.Drivers = d;
+            SetStatus("", Loc.F("Ram.DriversFound", found.Count(x => x.Value.Files.Count > 0), found.Count));
+        }
+        catch (Exception ex) { SetStatus("", ex.Message); }
+        finally { FindDriversButton.IsEnabled = true; }
+    }
+
+    private void ShowHints(MemoryOverview o, List<ProcInfo> procs, List<OrphanCandidate> orphans, WslConfig cfg, List<PoolTag> pools)
     {
         HintPanel.Children.Clear();
+        // Ein einzelnes Pool-Tag mit mehreren hundert MB ist fast immer ein Leck oder ein sehr gieriger Treiber
+        foreach (var t in pools.Where(t => t.Total >= 300L << 20).Take(2))
+            AddHint("", Loc.F("Ram.HintPoolTag", t.Tag, Fmt.Size(t.Total), t.Meaning.Length > 0 ? t.Meaning : Loc.T("Ram.TagUnknown")),
+                (Loc.T("Ram.ShowOrphans"), () => Tabs.SelectedItem = PoolTab, false));
+        foreach (var p in procs.Where(p => p.Pid > 4 && p.HandleCount >= 15000).OrderByDescending(p => p.HandleCount).Take(2))
+            AddHint("", Loc.F("Ram.HintHandles", p.Name, p.Pid, Fmt.Count(p.HandleCount)));
         var vm = procs.Where(p => Orphans.Base(p.Name) is "vmmemwsl" or "vmmem").Sum(p => p.WorkingSet);
         if (vm >= 2L << 30)
             AddHint("", Loc.F("Ram.HintWsl", Fmt.Size(vm)),

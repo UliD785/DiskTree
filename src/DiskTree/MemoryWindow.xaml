@@ -149,6 +149,13 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
+                            <GridViewColumn Header="{local:Tr Ram.ColHandles}" Width="90">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type local:RamRow}">
+                                        <TextBlock Text="{Binding HandlesText}" Style="{StaticResource Num}"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                             <GridViewColumn Header="{local:Tr Ram.ColStarted}" Width="140">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate DataType="{x:Type local:RamRow}">
@@ -297,6 +304,69 @@
                         <TextBlock x:Name="NoOrphans" Text="{local:Tr Ram.NoOrphans}" Style="{StaticResource Secondary}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem x:Name="PoolTab" Header="{local:Tr Ram.TabPools}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,8,0,8">
+                        <Button x:Name="FindDriversButton" DockPanel.Dock="Right" Click="FindDrivers_Click" Margin="12,0,0,0" VerticalAlignment="Center"
+                                ToolTip="{local:Tr Ram.FindDriversTip}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{local:Tr Ram.FindDrivers}"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="PoolSummary" Style="{StaticResource Secondary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ListView x:Name="PoolList" ItemContainerStyle="{StaticResource RowItem}" BorderThickness="0" Background="Transparent"
+                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="{local:Tr Ram.ColTag}" Width="80">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type local:PoolTag}">
+                                            <TextBlock Text="{Binding TagText}" FontFamily="Cascadia Mono, Consolas" FontWeight="SemiBold"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="{local:Tr Ram.ColPaged}" Width="110">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type local:PoolTag}">
+                                            <TextBlock Text="{Binding PagedText}" Style="{StaticResource Num}"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="{local:Tr Ram.ColNonPaged}" Width="130">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type local:PoolTag}">
+                                            <TextBlock Text="{Binding NonPagedText}" Style="{StaticResource Num}"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="{local:Tr Ram.ColAllocs}" Width="100">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type local:PoolTag}">
+                                            <TextBlock Text="{Binding OutstandingText}" Style="{StaticResource Num}"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="{local:Tr Ram.ColMeaning}" Width="300">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type local:PoolTag}">
+                                            <TextBlock Text="{Binding Meaning}" TextWrapping="Wrap"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="{local:Tr Ram.ColDriver}" Width="300">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate DataType="{x:Type local:PoolTag}">
+                                            <TextBlock Text="{Binding Drivers}" Style="{StaticResource Secondary}" TextWrapping="Wrap"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
                 </DockPanel>
             </TabItem>
         </TabControl>
