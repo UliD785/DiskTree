@@ -255,12 +255,25 @@ public partial class MainWindow : Window
     private WslMonitorWindow? _wslMonitor;
 
     /// <summary>WSL-Monitor: nicht modal, damit man nebenher weiterarbeiten kann; hoechstens einmal offen.</summary>
-    private void Wsl_Click(object sender, RoutedEventArgs e)
+    private void Wsl_Click(object sender, RoutedEventArgs e) => OpenWslMonitor();
+
+    public void OpenWslMonitor()
     {
         if (_wslMonitor is { } open) { open.Activate(); return; }
         _wslMonitor = new WslMonitorWindow { Owner = this };
         _wslMonitor.Closed += (_, _) => _wslMonitor = null;
         _wslMonitor.Show();
+    }
+
+    private MemoryWindow? _memory;
+
+    /// <summary>Arbeitsspeicher: ebenfalls nicht modal und hoechstens einmal offen.</summary>
+    private void Memory_Click(object sender, RoutedEventArgs e)
+    {
+        if (_memory is { } open) { open.Activate(); return; }
+        _memory = new MemoryWindow { Owner = this };
+        _memory.Closed += (_, _) => _memory = null;
+        _memory.Show();
     }
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();

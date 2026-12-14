@@ -40,6 +40,16 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
   kleinen Prozess in einer bereits laufenden Distribution (liest `/proc`); gestartet wird nur auf Knopfdruck.
   Prozessoren, Arbeitsspeicher und Swap lassen sich einstellen (`.wslconfig`, mit Sicherung; wirksam nach
   „WSL neu starten“), die maximale Größe der virtuellen Festplatte über `wsl --manage --resize`.
+- **Arbeitsspeicher**: Aufteilung des physischen Speichers in Prozesse, Kernel-Pools, geänderte Seiten,
+  gemeinsam genutzten Speicher, Standby und frei – die Teile ergeben zusammen den eingebauten Speicher.
+  Darunter die Prozessgruppen mit privatem Arbeitssatz, Arbeitssatz und Private Bytes. **Verwaiste Prozesse**:
+  Programme aus einer einstellbaren Liste (node, powershell, pwsh, conhost, cmd, python, uv, npx), deren
+  Elternprozess beendet ist oder deren Eltern-PID inzwischen einem jüngeren Prozess gehört; als Hinweis
+  außerdem lange ruhige Kinder von Claude. Zunächst nur Anzeige; beendet wird nur Ausgewähltes nach
+  Bestätigung, als ganzer Baum (`taskkill /T`, `/F` erst wenn nötig), nach erneuter Prüfung von PID und
+  Startzeit. Nie: Dienste (Session 0), Systemprozesse, Prozesse anderer Konten und DiskTree selbst samt seinen
+  Vorfahren. Jede Aktion steht in `%LOCALAPPDATA%\DiskTree\process-actions.log` (ohne Befehlszeilen). Dazu
+  Hinweise: große WSL-VM (mit „WSL herunterfahren“), fehlendes `memory=`-Limit in `.wslconfig`, Auslagerung.
 - (i) mit Erklärung bei NuGet-, npm- und pip-Cache und bei WSL: was ist das, was passiert beim Löschen, Risiken.
 - Fenster im Stil von Outlook (neu): eigene Titelleiste mit Laufwerkswahl in der Mitte, Befehlsleiste,
   abgesetzte Inhaltsfläche, eigene Dialoge statt der Windows-Standardfenster.
@@ -105,7 +115,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.7.0
+.\build-msi.ps1 -Version 1.8.0
 ```
 
 Ergebnis in `artifacts\`: `DiskTree-Setup-<Version>.exe`, `DiskTree-<Version>-x64.msi`, dazu für das Release

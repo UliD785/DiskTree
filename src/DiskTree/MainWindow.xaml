@@ -196,6 +196,13 @@
                         <TextBlock Text="{local:Tr Main.Wsl}"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="MemoryButton" Click="Memory_Click" Style="{StaticResource CommandButton}"
+                        ToolTip="{local:Tr Main.MemoryTip}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xEEA0;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{local:Tr Main.Memory}"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </DockPanel>
 
