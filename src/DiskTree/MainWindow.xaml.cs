@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         FitToWorkArea();
+        // Den WSL-Monitor gibt es nur, wenn WSL-2-Distributionen registriert sind
+        if (Wsl.FindDisks().Count == 0) WslButton.Visibility = Visibility.Collapsed;
         PrepareCompactCommands();
         SizeChanged += (_, _) => { FitDriveBox(); FitCommandBar(); };
         _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -249,6 +251,17 @@ public partial class MainWindow : Window
     // ---------- Aufraeumen ----------
 
     private void Cleanup_Click(object sender, RoutedEventArgs e) => OpenCleanup();
+
+    private WslMonitorWindow? _wslMonitor;
+
+    /// <summary>WSL-Monitor: nicht modal, damit man nebenher weiterarbeiten kann; hoechstens einmal offen.</summary>
+    private void Wsl_Click(object sender, RoutedEventArgs e)
+    {
+        if (_wslMonitor is { } open) { open.Activate(); return; }
+        _wslMonitor = new WslMonitorWindow { Owner = this };
+        _wslMonitor.Closed += (_, _) => _wslMonitor = null;
+        _wslMonitor.Show();
+    }
 
     private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 

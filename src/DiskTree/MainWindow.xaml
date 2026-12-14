@@ -189,6 +189,13 @@
                         <TextBlock Text="{local:Tr Main.Cleanup}"/>
                     </StackPanel>
                 </Button>
+                <Button x:Name="WslButton" Click="Wsl_Click" Style="{StaticResource CommandButton}"
+                        ToolTip="{local:Tr Main.WslTip}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE9D9;" Style="{StaticResource Glyph}" Margin="0,0,8,0"/>
+                        <TextBlock Text="{local:Tr Main.Wsl}"/>
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </DockPanel>
 

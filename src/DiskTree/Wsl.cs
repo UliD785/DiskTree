@@ -118,6 +118,34 @@ public static class Wsl
         return (result.ok, Math.Max(0, before - after), result.msg);
     }
 
+    public static bool CanResize => Help.Contains("--resize", StringComparison.Ordinal);
+
+    /// <summary>Name der Standard-Distribution oder null.</summary>
+    public static string? DefaultDistro()
+    {
+        using var lxss = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
+        if (lxss?.GetValue("DefaultDistribution") is not string id) return null;
+        using var k = lxss.OpenSubKey(id);
+        return k?.GetValue("DistributionName") as string;
+    }
+
+    /// <summary>Haelt die Distribution an und setzt die maximale Groesse ihrer virtuellen Festplatte.</summary>
+    public static (bool Ok, string Message) Resize(string distro, long bytes)
+    {
+        if (!CanResize) return (false, Loc.T("Mon.NoResize"));
+        var stop = Run(["--terminate", distro], TimeSpan.FromMinutes(1));
+        if (stop.ExitCode != 0) return (false, Loc.T("Wsl.StopFailed") + "\n\n" + stop.Output);
+        var r = Run(["--manage", distro, "--resize", WslConfig.FormatSize(bytes)], TimeSpan.FromMinutes(30));
+        return (r.ExitCode == 0, r.Output.Trim());
+    }
+
+    /// <summary>Beendet alle Distributionen und die WSL-VM - danach gelten neue .wslconfig-Werte.</summary>
+    public static (bool Ok, string Message) Shutdown()
+    {
+        var r = Run(["--shutdown"], TimeSpan.FromMinutes(2));
+        return (r.ExitCode == 0, r.Output.Trim());
+    }
+
     private static (bool, string) DiskpartCompact(string vhd)
     {
         var script = Path.Combine(Path.GetTempPath(), $"disktree-compact-{Environment.ProcessId}.txt");

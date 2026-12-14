@@ -34,6 +34,12 @@ Zeigt den Speicherplatz eines Laufwerks oder Ordners als Baum – ähnlich wie T
   Distribution läuft – wie viel Komprimieren geschätzt freigibt (belegt unter Windows minus belegt in Linux).
   Sparse ein- und ausschalten und Komprimieren über `wsl --manage`; die Distribution wird dafür angehalten.
   Ältere WSL-Versionen ohne `--compact` komprimieren als Administrator über diskpart.
+- **WSL-Monitor**: Live-Auslastung der WSL-2-VM, jede Sekunde aktualisiert – Gesamt-CPU und jeder virtuelle
+  Prozessor mit Typ und Takt, zugeordneter und belegter Arbeitsspeicher samt Swap, Festplatte der gewählten
+  Distribution mit Lese- und Schreibrate, jeweils als Verlauf der letzten Minute. Gemessen wird mit einem
+  kleinen Prozess in einer bereits laufenden Distribution (liest `/proc`); gestartet wird nur auf Knopfdruck.
+  Prozessoren, Arbeitsspeicher und Swap lassen sich einstellen (`.wslconfig`, mit Sicherung; wirksam nach
+  „WSL neu starten“), die maximale Größe der virtuellen Festplatte über `wsl --manage --resize`.
 - (i) mit Erklärung bei NuGet-, npm- und pip-Cache und bei WSL: was ist das, was passiert beim Löschen, Risiken.
 - Fenster im Stil von Outlook (neu): eigene Titelleiste mit Laufwerkswahl in der Mitte, Befehlsleiste,
   abgesetzte Inhaltsfläche, eigene Dialoge statt der Windows-Standardfenster.
@@ -99,7 +105,7 @@ Benötigt das .NET 10 SDK. WiX 5 kommt beim Bauen als NuGet-Paket.
 
 ```powershell
 .\build-msi.ps1                  # Version aus src\DiskTree\DiskTree.csproj
-.\build-msi.ps1 -Version 1.6.0
+.\build-msi.ps1 -Version 1.7.0
 ```
 
 Ergebnis in `artifacts\`: `DiskTree-Setup-<Version>.exe`, `DiskTree-<Version>-x64.msi`, dazu für das Release
